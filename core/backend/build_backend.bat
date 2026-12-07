@@ -16,19 +16,18 @@ where cargo >nul 2>nul || (
   exit /b 1
 )
 
-rem CMake and Perl build libaom (AVIF's encoder): found on PATH, in Visual Studio, Git, MSYS2 ... (see the script)
+rem CMake and Perl build libaom (AVIF's encoder; CMake also fetches jpegli, JPEG's): found on PATH, in Visual Studio, Git, MSYS2 ... (see the script)
 call fae-aom\find_tools.bat || exit /b 1
 
 echo === Python extension (fae_backend) ===
 python -m pip install -q -U "maturin>=1.7,<2" || goto :fail
 if exist target\wheels rmdir /s /q target\wheels
-rem libjpeg-turbo's SIMD code and libaom's assembly need nasm to build: same pixels, about 40 %% faster on big
-rem JPEGs, AVIF encodes several times faster
+rem libaom's assembly needs nasm to build: AVIF encodes several times faster (jpegli's SIMD needs nothing)
 set FEAT=
 rem nasm's installer does not always put it on PATH (winget installs it per user): look in its usual folders too
 where nasm >nul 2>nul || for %%d in ("%ProgramFiles%\NASM" "%LOCALAPPDATA%\bin\NASM" "%LOCALAPPDATA%\Programs\NASM") do if exist "%%~d\nasm.exe" set "PATH=%%~d;%PATH%"
 where nasm >nul 2>nul && set FEAT=--features simd
-if "%FEAT%"=="" echo nasm not found: JPEG decoding and libaom (AVIF) without SIMD (same pixels / same kind of files, slower). Get it with: winget install nasm
+if "%FEAT%"=="" echo nasm not found: libaom (AVIF) without its assembly (the same kind of files, slower). Get it with: winget install nasm
 pushd fae-backend-py
 rem x86-64-v2 (SSE4.2), as the CPU core's build_core.bat: floor() is one instruction, same results (no FMA)
 set "RUSTFLAGS=-C target-cpu=x86-64-v2"

@@ -14,7 +14,7 @@ where cargo >nul 2>nul || (
   goto :fail
 )
 
-rem CMake and Perl build libaom (AVIF's encoder): found on PATH, in Visual Studio, Git, MSYS2 ... (see the script)
+rem CMake and Perl build libaom (AVIF's encoder; CMake also fetches jpegli, JPEG's): found on PATH, in Visual Studio, Git, MSYS2 ... (see the script)
 call core\backend\fae-aom\find_tools.bat || goto :fail
 
 python -m pip install -q -r requirements.txt || goto :fail
@@ -28,7 +28,7 @@ set FEAT=
 rem nasm's installer does not always put it on PATH (winget installs it per user): look in its usual folders too
 where nasm >nul 2>nul || for %%d in ("%ProgramFiles%\NASM" "%LOCALAPPDATA%\bin\NASM" "%LOCALAPPDATA%\Programs\NASM") do if exist "%%~d\nasm.exe" set "PATH=%%~d;%PATH%"
 where nasm >nul 2>nul && set FEAT=--features simd
-if "%FEAT%"=="" echo nasm not found: JPEG decoding and libaom (AVIF) without SIMD (same pixels / same kind of files, slower). Get it with: winget install nasm
+if "%FEAT%"=="" echo nasm not found: libaom (AVIF) without its assembly (the same kind of files, slower). Get it with: winget install nasm
 pushd core\backend
 rem x86-64-v2 as the other builds; the C runtime linked in, so Fae.exe needs no Visual C++ redistributable
 set "RUSTFLAGS=-C target-cpu=x86-64-v2 -C target-feature=+crt-static"

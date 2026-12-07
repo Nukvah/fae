@@ -31,6 +31,7 @@ pub mod run;
 pub mod stage;
 pub mod store;
 pub mod thumb;
+pub use jpegli;
 
 use serde_json::Value;
 use std::fmt;
@@ -46,7 +47,7 @@ pub struct Config {
     pub presets: PathBuf,
     /// where libheif (+ libde265) are, for HEIC; None: HEIC can't be opened
     pub heif_dir: Option<PathBuf>,
-    /// the external encoders' folder (cjpegli; B4); None: none
+    /// the external encoders' folder (B4; none used now: jpegli and libaom are built in); None: none
     pub encoders_dir: Option<PathBuf>,
     /// the GPU core is off for the session (--no-gpu / FAE_NO_GPU; B5): Process and the encoded compare
     /// render on the CPU core
@@ -124,7 +125,7 @@ pub const COMMANDS: &[(&str, Wave, &str)] = &[
     ("load_stage", Wave::B3, "decode, geometry, resize, colour balance -> preview token"),
     ("load_source", Wave::B3, "the source for crop mode -> preview token"),
     ("sample", Wave::B3, "median colour around a point of the stage"),
-    ("encoder_info", Wave::B4, "which encoders are available (cjpegli; AVIF always: libaom, built in)"),
+    ("encoder_info", Wave::B4, "which encoders are available (all built in: jpegli, libaom)"),
     ("lossy_preview", Wave::B5, "render, encode, decode back, size -> preview token"),
     ("lossy_cancel", Wave::B5, "cancel an encoded compare request"),
     ("process", Wave::B5, "render + encode + save a batch of images, with progress"),
@@ -472,9 +473,8 @@ impl Backend {
             }
             "core_info" => Ok(self.cores.selftest()),
             "encoder_info" => {
-                let e = self.encoders();
-                // "avif": AVIF can be written and read back (libaom / rav1d are built in); "aom": libaom's version
-                Ok(serde_json::json!({"jpegli": e.jpegli().is_some(), "avif": true, "aom": aom::version()}))
+                // "jpegli" / "avif": always (jpegli, libaom and rav1d are built in); "aom": libaom's version
+                Ok(serde_json::json!({"jpegli": true, "avif": true, "aom": aom::version()}))
             }
             _ if COMMANDS.iter().any(|(n, _, _)| *n == name) => {
                 Err(Error::new(ErrorKind::Unknown, format!("{name}: not in the Rust back end yet")))

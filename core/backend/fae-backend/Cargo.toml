@@ -4,20 +4,18 @@ version.workspace = true
 edition.workspace = true
 
 [features]
-# libjpeg-turbo's SIMD code (needs nasm when building; same pixels, ~40 % faster on big JPEGs).
-# build_backend.bat turns it on when nasm is installed.
-jpeg-simd = ["mozjpeg/nasm_simd"]
-# libjpeg-turbo's SIMD + libaom's assembly (needs nasm; AVIF encodes several times faster, the same kind of
-# output). rav1d stays without its assembly: it doesn't link into the Python extension (not position-independent).
-simd = ["jpeg-simd", "aom/asm"]
+# libaom's assembly (needs nasm; AVIF encodes several times faster, the same kind of output). rav1d stays
+# without its assembly: it doesn't link into the Python extension (not position-independent). jpegli needs
+# nothing: its SIMD code is C++ (Highway), always built.
+simd = ["aom/asm"]
 
 [dependencies]
 # preserve_order: settings / presets keep their key order when written back; float_roundtrip: numbers parsed
 # exactly as Python wrote them (the default parser can be one unit in the last place off: edit tables)
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
-# decoders (decode.rs): libjpeg-turbo's decoder (as Pillow), built with the C compiler alone
-mozjpeg = { version = "0.10", default-features = false }
-mozjpeg-sys = { version = "2", default-features = false, features = ["unwinding"] }
+# JPEG: jpegli encodes and decodes (fae-jpegli: built from source with the C++ compiler, CMake downloads it)
+jpegli = { package = "fae-jpegli", path = "../fae-jpegli" }
+# other decoders (decode.rs)
 png = "0.18"
 gif = "0.14"
 image-webp = "0.2"

@@ -13,7 +13,5 @@ pyo3 = { version = "0.30", features = ["extension-module"] }
 serde_json = "1"
 
 [features]
-# libjpeg-turbo's SIMD code (needs nasm to build); build_backend.bat turns it on when nasm is found
-jpeg-simd = ["backend/jpeg-simd"]
-# libjpeg-turbo's SIMD and libaom's assembly (needs nasm); build_backend.bat turns it on when nasm is found
+# libaom's assembly (needs nasm); build_backend.bat turns it on when nasm is found
 simd = ["backend/simd"]

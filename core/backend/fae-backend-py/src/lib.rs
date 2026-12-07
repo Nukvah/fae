@@ -16,7 +16,7 @@
 //!     the colour balance (B3)
 //!   b.encode(px, w, h, ch, fmt, opts_json, icc, req) -> (bytes, encoder, used_json)   JPEG / AVIF / lossy
 //!     WebP (B4); b.save(px, w, h, ch, src, fmt, opts_json, icc) -> path written; b.preview_begin(req)
-//!   encode_png / encode_webp / encode_jpeg_pillow / yuv444p10 / avif_mux / out_path /
+//!   encode_png / encode_webp / encode_jpegli / yuv444p10 / avif_mux / out_path /
 //!     encoder_opts   the encoders' parts (tests)
 //!   b.process(jobs_json, fmt, opts_json, progress=None) -> results_json   Process (B5); progress(i, n,
 //!     result_json) after each image of a batch of more than one; b.call("lossy_preview" | "lossy_cancel" |
@@ -308,13 +308,18 @@ fn encode_webp<'py>(py: Python<'py>, px: &[u8], w: usize, h: usize, ch: usize, l
     Ok(PyBytes::new(py, &r))
 }
 
-/// JPEG as Pillow's save(quality=, optimize=True, progressive=True) (B4; jpeg.py's fallback); RGBA is
-/// flattened onto white first, as jpeg.py does.
+/// JPEG through the built-in jpegli (B4), as cjpegli --quality= / --distance= (distance when `distance` is
+/// given); RGBA is flattened onto white first, as jpeg.py does.
 #[pyfunction]
-#[pyo3(signature = (px, w, h, ch, quality, icc=None))]
-fn encode_jpeg_pillow<'py>(py: Python<'py>, px: &[u8], w: usize, h: usize, ch: usize, quality: i32, icc: Option<&[u8]>) -> PyResult<Bound<'py, PyBytes>> {
+#[pyo3(signature = (px, w, h, ch, quality=90, distance=None, icc=None))]
+#[allow(clippy::too_many_arguments)]
+fn encode_jpegli<'py>(py: Python<'py>, px: &[u8], w: usize, h: usize, ch: usize, quality: u8, distance: Option<f32>, icc: Option<&[u8]>) -> PyResult<Bound<'py, PyBytes>> {
     let img = px_in(px, w, h, ch)?;
-    let r = py.detach(|| backend::encode::encode_jpeg_turbo(&backend::encode::flatten_rgb(img), w, h, quality, icc)).map_err(perr)?;
+    let p = match distance {
+        Some(d) => backend::jpegli::Params::distance(d),
+        None => backend::jpegli::Params::quality(quality),
+    };
+    let r = py.detach(|| backend::jpegli::encode(&backend::encode::flatten_rgb(img), w, h, 3, &p, icc)).map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(e))?;
     Ok(PyBytes::new(py, &r))
 }
 
@@ -357,13 +362,10 @@ fn aom_version() -> String {
     backend::avif::aom_version()
 }
 
-/// Optional parts this build has ("jpeg-simd": libjpeg-turbo's SIMD code, "aom-asm": libaom's assembly).
+/// Optional parts this build has ("aom-asm": libaom's assembly).
 #[pyfunction]
 fn features() -> Vec<&'static str> {
     let mut v = vec![];
-    if cfg!(feature = "jpeg-simd") {
-        v.push("jpeg-simd");
-    }
     if cfg!(feature = "simd") {
         v.push("aom-asm");
     }
@@ -399,7 +401,7 @@ fn fae_backend(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(preset_size, m)?)?;
     m.add_function(wrap_pyfunction!(encode_png, m)?)?;
     m.add_function(wrap_pyfunction!(encode_webp, m)?)?;
-    m.add_function(wrap_pyfunction!(encode_jpeg_pillow, m)?)?;
+    m.add_function(wrap_pyfunction!(encode_jpegli, m)?)?;
     m.add_function(wrap_pyfunction!(yuv444p10, m)?)?;
     m.add_function(wrap_pyfunction!(avif_mux, m)?)?;
     m.add_function(wrap_pyfunction!(out_path, m)?)?;
