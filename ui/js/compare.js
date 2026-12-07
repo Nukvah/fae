@@ -70,8 +70,8 @@ function updateCmp() {
   const lbl = $('#cmpR');
   $('#cmpL').textContent = enc ? 'Lossless' : 'Original';
   lbl.innerHTML = !enc ? 'Edited' : ready
-    ? `${encName(c.fmt, c.enc)} ${optsLabel(c.fmt, c.opts, c.enc)}${stale ? ' <span class="muted">&middot; updating…</span>' : ''}`
-    : `${encName(S.prefs.fmt, null)} <span class="muted">&middot; encoding…</span>`;
+    ? `${encName(c.fmt)} ${optsLabel(c.fmt, c.opts)}${stale ? ' <span class="muted">&middot; updating…</span>' : ''}`
+    : `${encName(S.prefs.fmt)} <span class="muted">&middot; encoding…</span>`;
   lbl.classList.toggle('stale', stale);
   const ly = clamp(top + 10, 52, r.height - 34);     // stay below the tool pills
   const L = $('#cmpL');
@@ -88,14 +88,14 @@ const encOpts = () => ({
   avif: { q: S.prefs.avif_q, speed: S.prefs.avif_speed, chroma: S.prefs.avif_chroma, tune: S.prefs.avif_tune, depth: S.prefs.avif_depth,
           alpha_q: S.prefs.avif_alpha_auto ? 'auto' : S.prefs.avif_alpha_q, sharpness: S.prefs.avif_sharp_auto ? 'auto' : S.prefs.avif_sharp },
 });
-function encName(fmt, enc) {
-  if (fmt === 'JPEG') return enc === 'pillow' ? 'JPEG (Pillow)' : 'jpegli';
+function encName(fmt) {
+  if (fmt === 'JPEG') return 'jpegli';
   if (fmt === 'AVIF') return 'AVIF aom';
   return 'WEBP lossy';
 }
-function optsLabel(fmt, o, enc) {
+function optsLabel(fmt, o) {
   if (!o) return '';
-  if (fmt === 'JPEG') return o.mode === 'd' && enc !== 'pillow' ? `d<b>${Number(o.d).toFixed(2)}</b>` : `q<b>${o.q}</b>`;
+  if (fmt === 'JPEG') return o.mode === 'd' ? `d<b>${Number(o.d).toFixed(2)}</b>` : `q<b>${o.q}</b>`;
   if (fmt === 'AVIF') return `q<b>${o.q}</b> &middot; speed ${o.speed}` + (o.chroma === '420' ? ' &middot; 4:2:0' : '');
   return `q<b>${o.q}</b>`;
 }

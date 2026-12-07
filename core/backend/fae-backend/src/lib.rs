@@ -1,18 +1,16 @@
-//! fae-backend: the app's back end in Rust (docs/rust-backend-plan.md). Wave by wave (B0–B6) it took over
-//! the work of the Python back end; the shell around it (Tauri, fae-app: Fae.exe) only forwards.
+//! fae-backend: the app's back end in Rust; the shell around it (Tauri, fae-app: Fae.exe) only forwards.
 //!
 //! ## The command table
 //! Every method the UI calls on the back end (`api().name(...)` in ui/js, through ui/js/bridge.js) is a
 //! **command**: a name, positional JSON arguments (as the UI passes them), a JSON result.
-//! [`Backend::call`] runs one; [`COMMANDS`] lists them all with the wave that moves each one here.
-//! Fae.exe's one Tauri command runs them (`call(name, args)`, fae-app shell.rs); the tests reach the same
-//! through the Python extension (`fae_backend.Backend.call`). Conventions:
-//! - arguments positional, exactly as the UI sends them; results plain JSON (no Python objects);
+//! [`Backend::call`] runs one; [`COMMANDS`] lists them, [`SHELL_COMMANDS`] the ones the shell answers itself.
+//! Fae.exe's one Tauri command runs them (`call(name, args)`, fae-app shell.rs). Conventions:
+//! - arguments positional, exactly as the UI sends them; results plain JSON;
 //! - pixels never travel as JSON: a command stores them and returns a token, the shell serves
-//!   `/preview/<token>` (later waves: [`Backend::take_preview`]-style accessors next to `call`);
+//!   `/preview/<token>`;
 //! - errors: [`Error`] (the shell turns it into a rejected promise). Commands that never fail in the
 //!   UI's eyes (reading settings) keep that behaviour and return a neutral value instead;
-//! - long work (Process, encoded compare, B4 / B5): cancellation by a request id the UI already sends,
+//! - long work (Process, encoded compare): cancellation by a request id the UI already sends,
 //!   progress through a callback the shell supplies (Fae.exe: eval into the page).
 
 pub mod app;
@@ -44,8 +42,6 @@ pub struct Config {
     pub settings: PathBuf,
     /// fae_presets.json (the tool presets and edit presets)
     pub presets: PathBuf,
-    /// the external encoders' folder (B4; none used now: jpegli and libaom are built in); None: none
-    pub encoders_dir: Option<PathBuf>,
     /// the GPU core is off for the session (--no-gpu / FAE_NO_GPU; B5): Process and the encoded compare
     /// render on the CPU core
     pub no_gpu: bool,
@@ -87,74 +83,54 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-/// Which wave moves a command to Rust (rust-backend-plan.md, section 4). `Shell` stays with the shell:
-/// window controls, dialogs, revealing a file (fae-app does those).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Wave {
-    B0,
-    B1,
-    B2,
-    B3,
-    B4,
-    B5,
-    B6,
-    Shell,
-}
-
-/// Every command of the UI: (name, the wave that moves it, what it does). `call` runs those whose wave is
-/// done ([`Backend::commands`]).
-pub const COMMANDS: &[(&str, Wave, &str)] = &[
-    ("get_settings", Wave::B0, "the app's settings (fae_settings.json), {} when missing or unreadable"),
-    ("save_settings", Wave::B0, "write the settings; always true"),
-    ("get_presets", Wave::B0, "tool and edit presets (fae_presets.json), {} when missing / not an object"),
-    ("save_presets", Wave::B0, "write the presets whole, then swap; true / false"),
-    ("initial_files", Wave::B6, "the images given on the command line"),
-    ("expand_paths", Wave::B6, "paths -> the images in them (folders expanded)"),
-    ("pick_files", Wave::Shell, "file dialog -> images"),
-    ("pick_folder", Wave::Shell, "folder dialog -> images"),
-    ("paste_clipboard", Wave::Shell, "Ctrl+V: images from the clipboard (copied files, or a copied image saved as PNG)"),
-    ("reveal", Wave::Shell, "show a file in Explorer"),
-    ("win_info", Wave::Shell, "frameless window state"),
-    ("win_begin", Wave::Shell, "start a window drag / resize"),
-    ("win_toggle_max", Wave::Shell, "maximize / restore"),
-    ("win_minimize", Wave::Shell, "minimize"),
-    ("win_close", Wave::Shell, "close"),
-    ("load_stage", Wave::B3, "decode, geometry, resize, colour balance -> preview token"),
-    ("load_source", Wave::B3, "the source for crop mode -> preview token"),
-    ("sample", Wave::B3, "median colour around a point of the stage"),
-    ("encoder_info", Wave::B4, "which encoders are available (all built in: jpegli, libaom)"),
-    ("lossy_preview", Wave::B5, "render, encode, decode back, size -> preview token"),
-    ("lossy_cancel", Wave::B5, "cancel an encoded compare request"),
-    ("process", Wave::B5, "render + encode + save a batch of images, with progress"),
-    ("process_cancel", Wave::B5, "cancel the running Process batch"),
-    ("core_info", Wave::B5, "the cores' self-test (self-test page)"),
+/// The back end's commands: (name, what it does). [`Backend::call`] runs them.
+pub const COMMANDS: &[(&str, &str)] = &[
+    ("get_settings", "the app's settings (fae_settings.json), {} when missing or unreadable"),
+    ("save_settings", "write the settings; always true"),
+    ("get_presets", "tool and edit presets (fae_presets.json), {} when missing / not an object"),
+    ("save_presets", "write the presets whole, then swap; true / false"),
+    ("initial_files", "the images given on the command line"),
+    ("expand_paths", "paths -> the images in them (folders expanded)"),
+    ("load_stage", "decode, geometry, resize, colour balance -> preview token"),
+    ("load_source", "the source for crop mode -> preview token"),
+    ("sample", "median colour around a point of the stage"),
+    ("lossy_preview", "render, encode, decode back, size -> preview token"),
+    ("lossy_cancel", "cancel an encoded compare request"),
+    ("process", "render + encode + save a batch of images, with progress"),
+    ("process_cancel", "cancel the running Process batch"),
+    ("core_info", "the cores' self-test (self-test page)"),
 ];
 
-/// The waves done in this build. B1 (decoding) and B2 (geometry, resize, thumbnails) have no command of
-/// their own: load_stage (B3) runs them; the thumbnails are served by the HTTP handlers (B6, app.rs).
-const DONE: &[Wave] = &[Wave::B0, Wave::B1, Wave::B2, Wave::B3, Wave::B4, Wave::B5, Wave::B6];
+/// The commands the shell answers itself (fae-app shell.rs): window controls, dialogs, Ctrl+V, revealing a file.
+pub const SHELL_COMMANDS: &[(&str, &str)] = &[
+    ("pick_files", "file dialog -> images"),
+    ("pick_folder", "folder dialog -> images"),
+    ("paste_clipboard", "Ctrl+V: images from the clipboard (copied files, or a copied image saved as PNG)"),
+    ("reveal", "show a file in Explorer"),
+    ("win_info", "frameless window state"),
+    ("win_begin", "start a window drag / resize"),
+    ("win_toggle_max", "maximize / restore"),
+    ("win_minimize", "minimize"),
+    ("win_close", "close"),
+    ("splash_progress", "the splash window's bar and line; whether there is a splash window"),
+    ("splash_done", "show the main window, close the splash"),
+];
 
 pub struct Backend {
     cfg: Config,
     /// the stage: opened images, previews, the current stage image (B3)
     stage: stage::Stage,
-    /// the external encoders' runs: encoded-compare requests and their cancellation (B4)
+    /// cancelling the encoded compare's older requests and Process
     runner: run::Runner,
     /// the CPU and GPU cores (B5)
     cores: render::Cores,
     /// the last encoded compare (key, result), so a preview-size change doesn't encode again (B5)
     lossy: std::sync::Mutex<Option<(String, Lossy)>>,
-    /// the shell's decoder for what the back end can't open (AVIF grids, premultiplied alpha: Pillow)
-    fallback: Option<Fallback>,
     /// the file list's thumbnails (B6)
     thumbs: app::Thumbs,
     /// the images given on the command line, collected (B6)
     initial: std::sync::Mutex<Vec<String>>,
 }
-
-/// The shell's own decoder: (path) → upright RGB / RGBA + ICC profile, for the files the back end
-/// answers Unknown for.
-pub type Fallback = Box<dyn Fn(&Path) -> Result<(px::Px, Option<Vec<u8>>), Error> + Send + Sync>;
 
 /// An encoded compare's result, decoded back.
 struct Lossy {
@@ -191,17 +167,9 @@ impl Backend {
             runner: run::Runner::new(),
             cores: render::Cores::new(no_gpu),
             lossy: std::sync::Mutex::new(None),
-            fallback: None,
             thumbs: app::Thumbs::default(),
             initial: std::sync::Mutex::new(vec![]),
         }
-    }
-
-    /// The shell's decoder for the files the back end can't open (kind Unknown): used by the stage,
-    /// Process and the encoded compare.
-    pub fn with_fallback(mut self, f: Fallback) -> Backend {
-        self.fallback = Some(f);
-        self
     }
 
     /// Open an image file: upright 8-bit RGB / RGBA + its ICC profile (decode.rs). Kind Unknown for a
@@ -228,10 +196,6 @@ impl Backend {
                 let icc = im.icc.clone();
                 (im.into(), icc)
             }
-            Err(e) if e.kind == ErrorKind::Unknown => match &self.fallback {
-                Some(f) => f(path)?,
-                None => return Err(e),
-            },
             Err(e) => return Err(e),
         };
         Ok(stage::Source { img: std::sync::Arc::new(img), icc: icc.map(std::sync::Arc::new) })
@@ -239,16 +203,10 @@ impl Backend {
 
     /// The stage image of `path` at full resolution (decode, geometry, resize, colour balance; cached as
     /// for `load_stage`) + the source's ICC profile: what Process and the encoded compare edit. Kind
-    /// Unknown for a format the back end doesn't open and no fallback (see [`Backend::give_source`]).
+    /// Unknown for a format the back end doesn't open.
     pub fn stage_image(&self, path: &Path, p: &fit::StageParams) -> Result<(px::Px, Option<Vec<u8>>), Error> {
         let (img, src, _) = self.stage.stage(path, p, &|p| self.source(p))?;
         Ok((img, src.icc.map(|i| (*i).clone())))
-    }
-
-    /// The shell opened `path` itself (a format the back end doesn't decode yet: AVIF until B4); the
-    /// stage uses these pixels for it while the file is unchanged.
-    pub fn give_source(&self, path: &Path, img: px::Px, icc: Option<Vec<u8>>) -> Result<(), Error> {
-        self.stage.give_source(path, img, icc)
     }
 
     /// The preview pixels (RGBA) stored under `token` by load_stage / load_source / [`Backend::put_preview`]:
@@ -257,31 +215,16 @@ impl Backend {
         self.stage.preview(token)
     }
 
-    /// Store preview pixels the shell made itself (the encoded compare until B5); their token.
-    pub fn put_preview(&self, rgba: Vec<u8>) -> String {
-        self.stage.put_preview(rgba)
-    }
-
-    /// The external encoders (B4).
-    pub fn encoders(&self) -> encode::Encoders {
-        encode::Encoders::in_dir(self.cfg.encoders_dir.as_deref())
-    }
-
-    /// A new encoded-compare request: encoder runs of older requests are killed (proc.py `preview_begin`).
-    pub fn preview_begin(&self, req: i64) {
-        self.runner.begin(req)
-    }
-
     /// JPEG / AVIF / lossy WebP (B4; output.py `encode_lossy`). `req`: the encoded compare's request id
     /// (below-normal priority, cancelled by a newer one); None for Process.
     pub fn encode_lossy(&self, img: px::View, fmt: &str, opts: &Value, icc: Option<&[u8]>, req: Option<i64>) -> Result<encode::Encoded, Error> {
         self.runner.check(req)?;
-        encode::encode_lossy(img, fmt, opts, icc, &self.encoders(), &self.runner, req)
+        encode::encode_lossy(img, fmt, opts, icc, &self.runner, req)
     }
 
     /// Encode and write next to `src` as `<name>_<w>x<h>.<ext>` (B4; output.py `save_image`).
     pub fn save(&self, img: px::View, src: &str, fmt: &str, icc: Option<&[u8]>, opts: &Value) -> Result<PathBuf, Error> {
-        encode::save(img, src, fmt, icc, opts, &self.encoders(), &self.runner)
+        encode::save(img, src, fmt, icc, opts, &self.runner)
     }
 
     /// The images given on the command line (files and folders): collected now, the UI asks for them
@@ -389,7 +332,7 @@ impl Backend {
             }
             let (key, l) = cache.unwrap();
             let (pw, ph) = stage::pv_size(l.dec.w, l.dec.h, full);
-            let token = self.put_preview(stage::preview_rgba(l.dec.view(), (pw, ph), resample::Filter::Lanczos));
+            let token = self.stage.put_preview(stage::preview_rgba(l.dec.view(), (pw, ph), resample::Filter::Lanczos));
             let r = serde_json::json!({"ok": true, "req_id": req, "token": token, "pw": pw, "ph": ph, "bytes": l.bytes,
                 "ms": (l.ms * 10.0).round() / 10.0, "encoder": l.encoder, "fmt": fmt, "opts": l.used});
             *self.lossy.lock().unwrap() = Some((key, l));
@@ -404,9 +347,9 @@ impl Backend {
         })
     }
 
-    /// The commands this build runs (the rest still run in the shell's Python).
+    /// The back end's command names.
     pub fn commands() -> Vec<&'static str> {
-        COMMANDS.iter().filter(|(_, w, _)| DONE.contains(w)).map(|(n, _, _)| *n).collect()
+        COMMANDS.iter().map(|(n, _)| *n).collect()
     }
 
     /// Run command `name` with the UI's positional arguments.
@@ -455,13 +398,6 @@ impl Backend {
                 Ok(Value::Bool(true))
             }
             "core_info" => Ok(self.cores.selftest()),
-            "encoder_info" => {
-                // "jpegli" / "avif": always (jpegli, libaom and rav1d are built in); "aom": libaom's version
-                Ok(serde_json::json!({"jpegli": true, "avif": true, "aom": aom::version()}))
-            }
-            _ if COMMANDS.iter().any(|(n, _, _)| *n == name) => {
-                Err(Error::new(ErrorKind::Unknown, format!("{name}: not in the Rust back end yet")))
-            }
             _ => Err(Error::new(ErrorKind::Unknown, format!("no command {name:?}"))),
         }
     }
@@ -481,7 +417,7 @@ mod tests {
     #[test]
     fn settings_and_presets() {
         let d = tmp("sp");
-        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), encoders_dir: None, no_gpu: true, ui_dir: None });
+        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), no_gpu: true, ui_dir: None });
         assert_eq!(b.call("get_settings", &[]).unwrap(), json!({}));
         let s = json!({"fmt": "PNG", "secs": ["adjust", "f_sc"], "jpeg_d": 1.25, "name": "Mirelle ✓"});
         assert_eq!(b.call("save_settings", &[s.clone()]).unwrap(), json!(true));
@@ -501,7 +437,6 @@ mod tests {
         assert_eq!(b.call("get_settings", &[]).unwrap(), json!({}));
         // errors
         assert_eq!(b.call("save_settings", &[]).unwrap_err().kind, ErrorKind::BadArgs);
-        assert_eq!(b.call("encoder_info", &[]).unwrap(), json!({"jpegli": true, "avif": true, "aom": aom::version()}));
         assert_eq!(b.call("process", &[]).unwrap_err().kind, ErrorKind::BadArgs);
         assert_eq!(b.call("process", &[json!([])]).unwrap(), json!([]));
         let r = b.call("process", &[json!([{"path": "no/such/file.png"}])]).unwrap();
@@ -523,7 +458,7 @@ mod tests {
     #[test]
     fn process_cancel_mid_batch() {
         let d = tmp("pc");
-        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), encoders_dir: None, no_gpu: true, ui_dir: None });
+        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), no_gpu: true, ui_dir: None });
         let img = px::Px::from_vec(8, 8, 3, (0..192).map(|i| i as u8).collect());
         let jobs: Vec<Value> = (0..4)
             .map(|i| {
@@ -551,11 +486,11 @@ mod tests {
         assert_eq!(
             Backend::commands(),
             vec!["get_settings", "save_settings", "get_presets", "save_presets", "initial_files", "expand_paths", "load_stage",
-                 "load_source", "sample", "encoder_info", "lossy_preview", "lossy_cancel", "process", "process_cancel", "core_info"]
+                 "load_source", "sample", "lossy_preview", "lossy_cancel", "process", "process_cancel", "core_info"]
         );
-        let mut names: Vec<_> = COMMANDS.iter().map(|c| c.0).collect();
+        let mut names: Vec<_> = COMMANDS.iter().chain(SHELL_COMMANDS).map(|c| c.0).collect();
         names.sort();
         names.dedup();
-        assert_eq!(names.len(), COMMANDS.len());
+        assert_eq!(names.len(), COMMANDS.len() + SHELL_COMMANDS.len());
     }
 }

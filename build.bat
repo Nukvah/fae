@@ -1,7 +1,6 @@
 @echo off
 rem Builds dist\Fae\Fae.exe: the app (Tauri window around the Rust back end, core\backend\fae-app),
-rem no Python. Folder build: Fae.exe with ui\ and encoders\ (if present) next to it; settings and presets are
-rem kept there too. HEIC is opened by Rust code built into Fae.exe (zune-heic, heic-rs).
+rem no Python. Folder build: Fae.exe with ui\ next to it; settings and presets are kept there too. HEIC is opened by Rust code built into Fae.exe (zune-heic, heic-rs).
 rem Needs Rust (https://rustup.rs) and the WebView2 runtime (part of Windows 10 / 11).
 rem Checks: cargo test -p fae-app (in core\backend), then Fae.exe --selftest (cross-origin isolated, WASM).
 setlocal
@@ -38,8 +37,6 @@ mkdir %OUT% || goto :fail
 copy /y core\backend\target\release\Fae.exe %OUT%\ >nul || goto :fail
 robocopy ui %OUT%\ui /e /njh /njs /nfl /ndl >nul
 if errorlevel 8 goto :fail
-mkdir %OUT%\encoders
-if exist "encoders\*.exe" copy /y "encoders\*.exe" "%OUT%\encoders\" >nul
 copy /y README.md %OUT%\ >nul
 
 echo.

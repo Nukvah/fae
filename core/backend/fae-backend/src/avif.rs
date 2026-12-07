@@ -448,11 +448,6 @@ pub fn rgb_to_yuv(px: &[u8], c: usize, w: usize, h: usize, depth: u8, i420: bool
     [y, u, v]
 }
 
-/// The version of the libaom linked in, e.g. "v3.15.3".
-pub fn aom_version() -> String {
-    aom::version()
-}
-
 /// The UI's quality (0..100, 100 best) → aom's quantizer (cq-level 0..63), as libavif maps it.
 pub fn quality_to_cq(q: i64) -> u8 {
     ((100 - q.clamp(0, 100)) * 63 + 50).div_euclid(100) as u8

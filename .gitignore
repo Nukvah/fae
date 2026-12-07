@@ -1,7 +1,3 @@
-# Encoder binaries are shipped in the release zip, not in the repo
-encoders/*
-!encoders/.gitkeep
-
 # Per-user settings (written by the app)
 fae_settings.json
 fae_presets.json
