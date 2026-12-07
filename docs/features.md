@@ -54,7 +54,7 @@ JPEG, PNG, WEBP, AVIF, BMP, GIF, TIFF, TGA, PPM/PGM, ICO, plus **HEIC/HEIF** and
 | WEBP | libwebp, `method=6` | Lossless, or Lossy + quality |
 | PNG | Pillow's filter choice, zlib level 9 | — |
 | JPEG | **jpegli** (`encoders/cjpegli.exe`), libjpeg-turbo fallback | Quality *or* Butteraugli distance |
-| AVIF | **SVT-AV1** (`encoders/SvtAv1EncApp.exe`), 10-bit 4:4:4, `--tune 3`; rav1e fallback | CRF (0.25 steps), preset 0–8 |
+| AVIF | **libaom** (built in), all-intra still picture | Quality 0–100, Speed 0–9, Chroma 4:4:4 / 4:2:0, Tune IQ / SSIM / PSNR; under *More*: bit depth 8 / 10, alpha quality, sharpness |
 
 - ICC profiles from the source are carried over
 - **Split-view compare** for lossy formats: drag the divider. Left is the lossless edit, right is the actual encode decoded back
@@ -104,5 +104,5 @@ Pipeline order: `geometry → resize → White-Patch → Gray-Edge → point cor
 ## Notes on encoding
 
 - **JPEG (jpegli)**: the image is handed to `cjpegli` as a PNG with its ICC profile. Transparent images are flattened onto white.
-- **AVIF (SVT-AV1)**: RGB is converted to 10-bit full-range BT.709 YUV 4:4:4 and encoded as a still picture with `--avif 1 --tune 3`. The AV1 bitstream is then wrapped into an `.avif` container by the app itself, so no `avifenc` is needed. The file is tagged as sRGB / full range, plus ICC if present. Images with alpha are encoded with rav1e (alpha as a second 10-bit image in the file).
+- **AVIF (libaom)**: RGB is converted to full-range BT.709 YUV (4:4:4, or 4:2:0 with each 2×2 block's chroma averaged; 10-bit by default) and encoded by libaom, linked into the app, as an all-intra still picture in constant-quality mode. **Quality** is libavif's 0–100 scale (100 best): aom's quantizer is (100 − Q) × 63 / 100. **Speed** is aom's `cpu-used` (lower is slower and smaller, default 6). **Tune IQ** is libaom's tune for still images (it brings its own sharpness, quantizer matrices and delta-q); *Sharpness: auto* keeps the tune's own, otherwise 0–7 replaces it. Threads and tiles follow the CPU cores. The AV1 bitstream is wrapped into an `.avif` container by the app itself, tagged as sRGB / full range, plus ICC if present. Images with alpha get a second, monochrome image for the alpha: *Alpha quality: auto* follows the colour quality a little higher, and alpha quality 100 is lossless.
 - **WEBP lossless** uses `quality=100, method=6, exact=True` (maximum effort).

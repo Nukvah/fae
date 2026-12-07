@@ -547,6 +547,10 @@ input[type=range]:hover::-webkit-slider-thumb { background: #fff; transform: sca
 #encRow .egrp { display: none; }
 #encRow .egrp.show { display: block; }
 #encRow .enc-note { font-size: 11px; color: var(--muted); margin: 2px 0 4px; }
+#encRow .enc-more { margin: 4px 0; }
+#encRow .enc-more.on { color: #fff; }
+#avifMore { display: none; }
+#avifMore.show { display: block; }
 
 /* ---------- JPEG split compare ---------- */
 #cmp { position: absolute; inset: 0; pointer-events: none; display: none; overflow: hidden; }

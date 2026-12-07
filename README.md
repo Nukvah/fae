@@ -11,7 +11,7 @@
 - **Crop, rotate and straighten** with aspect presets and a crop that never leaves the image
 - **Colour**: black / gray / white eyedroppers, curves, automatic colour balance, Resolve-style adjustments, and filters (Film Effect, Super Contrast, Perceptual Saturation, Sharpen)
 - **Resize** to a preset (1080p, 720p, …), a target megapixel count or a custom size
-- **Export** to lossless WEBP / PNG or lossy JPEG (jpegli), AVIF (SVT-AV1) or WEBP, with a split view of the real encode before you save
+- **Export** to lossless WEBP / PNG or lossy JPEG (jpegli), AVIF (libaom) or WEBP, with a split view of the real encode before you save
 - **Batch**: every image keeps its own edits; copy edits between images, save whole edits as presets, then Process all
 - **Fast**: a Rust back end, the live preview on the GPU (WebGPU), a single `Fae.exe` with no Python at run time
 

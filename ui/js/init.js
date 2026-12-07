@@ -7,6 +7,28 @@
 Bridge.on('addPaths', addPaths);                       // files dropped on the window
 Bridge.on('winState', m => WinChrome.setMax(m));       // the shell reports maximize / restore
 
+/* AVIF (libaom) settings from fae_settings.json. Settings saved before aom carry over once: SVT-AV1's CRF
+   (0-63 scale) becomes Quality = 100 - CRF x 100/63 and its preset the speed; the rav1e choice kept its
+   Quality (same 0-100 scale) and speed (aom's top speed is 9). */
+function loadAvifPrefs(s) {
+  const num = v => v != null && v !== '' && isFinite(Number(v)) ? Number(v) : null;
+  const P = S.prefs;
+  if (num(s.avif_q) != null) P.avif_q = clamp(Math.round(num(s.avif_q)), 0, 100);
+  else if (s.avif_enc === 'aom' && num(s.aom_q) != null) P.avif_q = clamp(Math.round(num(s.aom_q)), 0, 100);
+  else if (num(s.avif_crf) != null) P.avif_q = clamp(Math.round(100 - num(s.avif_crf) * 100 / 63), 0, 100);
+  if (num(s.avif_speed) != null) P.avif_speed = clamp(Math.round(num(s.avif_speed)), 0, 9);
+  else if (s.avif_enc === 'aom' && num(s.aom_speed) != null) P.avif_speed = clamp(Math.round(num(s.aom_speed)), 0, 9);
+  else if (num(s.avif_preset) != null) P.avif_speed = clamp(Math.round(num(s.avif_preset)), 0, 9);
+  if (s.avif_chroma === '444' || s.avif_chroma === '420') P.avif_chroma = s.avif_chroma;
+  if (['iq', 'ssim', 'psnr'].includes(s.avif_tune)) P.avif_tune = s.avif_tune;
+  if (s.avif_depth === 8 || s.avif_depth === 10) P.avif_depth = s.avif_depth;
+  if (typeof s.avif_alpha_auto === 'boolean') P.avif_alpha_auto = s.avif_alpha_auto;
+  if (num(s.avif_alpha_q) != null) P.avif_alpha_q = clamp(Math.round(num(s.avif_alpha_q)), 0, 100);
+  if (typeof s.avif_sharp_auto === 'boolean') P.avif_sharp_auto = s.avif_sharp_auto;
+  if (num(s.avif_sharp) != null) P.avif_sharp = clamp(Math.round(num(s.avif_sharp)), 0, 7);
+  if (typeof s.avif_more === 'boolean') P.avif_more = s.avif_more;
+}
+
 async function init() {
   try { await initSteps(); } finally { Boot.init(); }               // the loading screen waits for this
 }
@@ -27,13 +49,9 @@ async function initSteps() {
       if (s.jpeg_mode === 'q' || s.jpeg_mode === 'd') S.prefs.jpeg_mode = s.jpeg_mode;
       if (typeof s.webp_lossy === 'boolean') S.prefs.webp_lossy = s.webp_lossy;
       if (s.webp_q != null) S.prefs.webp_q = clamp(Math.round(Number(s.webp_q)) || 90, 0, 100);
-      if (s.avif_crf != null && isFinite(Number(s.avif_crf))) S.prefs.avif_crf = clamp(Math.round(Number(s.avif_crf) * 4) / 4, 1, 70);
-      if (s.avif_preset != null && isFinite(Number(s.avif_preset))) S.prefs.avif_preset = clamp(Math.round(Number(s.avif_preset)), 0, 8);
-      if (s.aom_q != null && isFinite(Number(s.aom_q))) S.prefs.aom_q = clamp(Math.round(Number(s.aom_q)), 0, 100);
-      if (s.avif_enc === 'svt' || s.avif_enc === 'aom') S.prefs.avif_enc = s.avif_enc;
+      loadAvifPrefs(s);
       if (typeof s.split === 'boolean') S.prefs.split = s.split;
       if (typeof s.encSplit === 'boolean') S.prefs.encSplit = s.encSplit;
-      if (s.aom_speed != null && isFinite(Number(s.aom_speed))) S.prefs.aom_speed = clamp(Math.round(Number(s.aom_speed)), 0, 10);
       if (!['WEBP', 'PNG', 'JPEG', 'AVIF'].includes(S.prefs.fmt)) S.prefs.fmt = 'WEBP';
       if (typeof s.advance === 'boolean') S.prefs.advance = s.advance;
       if (typeof s.dock === 'boolean') S.prefs.dock = s.dock;
@@ -43,7 +61,7 @@ async function initSteps() {
   } catch (_) {}
   Cmd.syncDock();
   Boot.mark('settings');
-  try { const ji = await api().encoder_info(); S.cmp.jpegli = !!(ji && ji.jpegli); S.cmp.avif = !!(ji && ji.avif); S.cmp.svt = !!(ji && ji.svt); } catch (_) {}
+  try { const ji = await api().encoder_info(); S.cmp.jpegli = !!(ji && ji.jpegli); S.cmp.avif = !!(ji && ji.avif); S.cmp.aom = (ji && ji.aom) || ''; } catch (_) {}
   Boot.mark('encoders');
   S.committed = snapshot();
   syncPanel(); editChanged(); updateInfo();

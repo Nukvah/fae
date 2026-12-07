@@ -85,17 +85,18 @@ function updateCmp() {
 const encOpts = () => ({
   jpeg: { mode: S.prefs.jpeg_mode, q: S.prefs.jpeg_q, d: S.prefs.jpeg_d },
   webp: { lossless: !S.prefs.webp_lossy, q: S.prefs.webp_q },
-  avif: { enc: avifEnc(), crf: S.prefs.avif_crf, preset: S.prefs.avif_preset, aom_q: S.prefs.aom_q, aom_speed: S.prefs.aom_speed },
+  avif: { q: S.prefs.avif_q, speed: S.prefs.avif_speed, chroma: S.prefs.avif_chroma, tune: S.prefs.avif_tune, depth: S.prefs.avif_depth,
+          alpha_q: S.prefs.avif_alpha_auto ? 'auto' : S.prefs.avif_alpha_q, sharpness: S.prefs.avif_sharp_auto ? 'auto' : S.prefs.avif_sharp },
 });
 function encName(fmt, enc) {
   if (fmt === 'JPEG') return enc === 'pillow' ? 'JPEG (Pillow)' : 'jpegli';
-  if (fmt === 'AVIF') return enc === 'svt' ? 'AVIF SVT 4:4:4' : 'AVIF rav1e';
+  if (fmt === 'AVIF') return 'AVIF aom';
   return 'WEBP lossy';
 }
 function optsLabel(fmt, o, enc) {
   if (!o) return '';
   if (fmt === 'JPEG') return o.mode === 'd' && enc !== 'pillow' ? `d<b>${Number(o.d).toFixed(2)}</b>` : `q<b>${o.q}</b>`;
-  if (fmt === 'AVIF') return enc === 'svt' ? `crf <b>${o.crf}</b> &middot; p${o.preset}` : `q<b>${o.aom_q}</b> &middot; speed ${o.aom_speed}`;
+  if (fmt === 'AVIF') return `q<b>${o.q}</b> &middot; speed ${o.speed}` + (o.chroma === '420' ? ' &middot; 4:2:0' : '');
   return `q<b>${o.q}</b>`;
 }
 /* only the active format's settings go into the cache key */

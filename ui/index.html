@@ -288,9 +288,20 @@
           <div id="webpQ"></div>
         </div>
         <div id="grpAVIF" class="egrp">
-          <div class="jrow"><div class="seg" id="aEncSeg"><button data-v="svt">SVT-AV1</button><button data-v="aom">rav1e</button></div></div>
-          <div id="avifSvt"><div id="avifQ"></div><div id="avifS"></div></div>
-          <div id="avifAom"><div class="enc-note" id="aomNote"></div><div id="aomQ"></div><div id="aomS"></div></div>
+          <div id="avifQ"></div>
+          <div id="avifS"></div>
+          <div class="jrow"><label>Chroma</label><div class="seg" id="aChromaSeg"><button data-v="444">4:4:4</button><button data-v="420">4:2:0</button></div></div>
+          <div class="jrow"><label>Tune</label><div class="seg" id="aTuneSeg"><button data-v="iq" title="libaom's tune for still images">IQ</button><button data-v="ssim">SSIM</button><button data-v="psnr">PSNR</button></div></div>
+          <button id="avifMoreBtn" class="ghost small enc-more">More</button>
+          <div id="avifMore">
+            <div class="jrow"><label>Bit depth</label><div class="seg" id="aDepthSeg"><button data-v="10">10-bit</button><button data-v="8">8-bit</button></div></div>
+            <div id="avifAlpha">
+              <label class="toggle"><input type="checkbox" id="aAlphaAuto"><span class="tg"></span>Alpha quality: auto</label>
+              <div id="avifAQ"></div>
+            </div>
+            <label class="toggle"><input type="checkbox" id="aSharpAuto"><span class="tg"></span>Sharpness: auto (from the tune)</label>
+            <div id="avifSh"></div>
+          </div>
         </div>
       </div>
       </div>

@@ -1,6 +1,5 @@
 //! Encoders and saving (B4; output.py, jpeg.py, avif.py): PNG and WebP as Pillow writes them, JPEG through
-//! cjpegli (or libjpeg-turbo as Pillow when it's missing), AVIF through SvtAv1EncApp + the muxer
-//! (avif.rs). The UI's encoder options are normalised exactly as the Python did, and come back as the
+//! cjpegli (or libjpeg-turbo as Pillow when it's missing), AVIF through libaom + the muxer (avif.rs). The UI's encoder options are normalised exactly as the Python did, and come back as the
 //! "settings used" of the encoded compare.
 
 use crate::avif;
@@ -14,10 +13,8 @@ use std::path::{Path, PathBuf};
 pub const FORMATS: [&str; 4] = ["WEBP", "PNG", "JPEG", "AVIF"];
 const JPEG_Q_DEFAULT: f64 = 90.0;
 const JPEG_D_DEFAULT: f64 = 1.0;
-const AVIF_CRF_DEFAULT: f64 = 25.0;
-const AVIF_PRESET_DEFAULT: i64 = 4;
-const AOM_Q_DEFAULT: i64 = 80;
-const AOM_SPEED_DEFAULT: i64 = 6;
+const AVIF_Q_DEFAULT: i64 = 80;
+const AVIF_SPEED_DEFAULT: i64 = 6;
 const WEBP_Q_DEFAULT: i64 = 90;
 
 fn failed(msg: impl Into<String>) -> Error {
@@ -28,11 +25,10 @@ fn io_err(p: &Path, e: std::io::Error) -> Error {
     Error::new(ErrorKind::Io, format!("{}: {e}", p.display()))
 }
 
-/// The external encoders: `encoders/cjpegli(.exe)`, `encoders/SvtAv1EncApp(.exe)` next to the app.
+/// The external encoder: `encoders/cjpegli(.exe)` next to the app (AVIF's libaom is built in).
 #[derive(Clone, Debug, Default)]
 pub struct Encoders {
     pub cjpegli: Option<PathBuf>,
-    pub svt: Option<PathBuf>,
 }
 
 impl Encoders {
@@ -40,7 +36,6 @@ impl Encoders {
         let exe = if cfg!(windows) { ".exe" } else { "" };
         Encoders {
             cjpegli: dir.map(|d| d.join(format!("cjpegli{exe}"))),
-            svt: dir.map(|d| d.join(format!("SvtAv1EncApp{exe}"))),
         }
     }
 
@@ -50,10 +45,6 @@ impl Encoders {
 
     pub fn jpegli(&self) -> Option<&Path> {
         Self::usable(&self.cjpegli)
-    }
-
-    pub fn svt(&self) -> Option<&Path> {
-        Self::usable(&self.svt)
     }
 }
 
@@ -164,38 +155,60 @@ impl WebpOpts {
     }
 }
 
+/// AVIF through libaom: the UI's settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct AvifOpts {
-    /// the UI's choice: SVT-AV1 (falls back when it can't be used) or the other encoder
-    pub svt: bool,
-    /// 1..70 in 0.25 steps
-    pub crf: f64,
-    pub preset: i64,
-    pub aom_q: i64,
-    pub aom_speed: i64,
+    /// 0..100, 100 best (libavif's scale; aom's cq-level = (100 - q) * 63 / 100)
+    pub q: i64,
+    /// aom's cpu-used 0..9: lower is slower and smaller
+    pub speed: i64,
+    /// "444" or "420"
+    pub chroma: &'static str,
+    /// "iq", "ssim" or "psnr"
+    pub tune: &'static str,
+    /// 8 or 10
+    pub depth: i64,
+    /// the alpha's quality 0..100 (100: lossless); None: "auto", a bit above the colour's
+    pub alpha_q: Option<i64>,
+    /// aom's sharpness 0..7; None: "auto", the tune's own
+    pub sharpness: Option<i64>,
+}
+
+/// An option that may be "auto" (or missing / null / not a number): None; else clamped to lo..hi.
+fn auto_i(v: Option<&Value>, lo: i64, hi: i64) -> Result<Option<i64>, Error> {
+    match v.and_then(py_float) {
+        Some(f) if !f.is_nan() => clampi(v, lo, hi, 0).map(Some),
+        _ => Ok(None),
+    }
 }
 
 impl AvifOpts {
-    /// avif.py `avif_opts`.
     pub fn from(o: Option<&Value>) -> Result<AvifOpts, Error> {
         let o = obj(o);
-        let crf = match o.get("crf") {
-            None => AVIF_CRF_DEFAULT,
-            Some(v) => py_float(v).unwrap_or(AVIF_CRF_DEFAULT),
-        };
-        let crf = (py_clamp(crf, 1.0, 70.0) * 4.0).round_ties_even() / 4.0;
+        let s = |k: &str| o.get(k).and_then(Value::as_str).map(str::to_lowercase);
         Ok(AvifOpts {
-            svt: o.get("enc") != Some(&Value::String("aom".into())),
-            crf,
-            preset: clampi(o.get("preset"), 0, 8, AVIF_PRESET_DEFAULT)?,
-            aom_q: clampi(o.get("aom_q"), 0, 100, AOM_Q_DEFAULT)?,
-            aom_speed: clampi(o.get("aom_speed"), 0, 10, AOM_SPEED_DEFAULT)?,
+            q: clampi(o.get("q"), 0, 100, AVIF_Q_DEFAULT)?,
+            speed: clampi(o.get("speed"), 0, 9, AVIF_SPEED_DEFAULT)?,
+            chroma: match o.get("chroma") {
+                Some(Value::String(c)) if c == "420" => "420",
+                Some(Value::Number(n)) if n.as_f64() == Some(420.0) => "420",
+                _ => "444",
+            },
+            tune: match s("tune").as_deref() {
+                Some("ssim") => "ssim",
+                Some("psnr") => "psnr",
+                _ => "iq",
+            },
+            depth: if clampi(o.get("depth"), 8, 10, 10)? < 9 { 8 } else { 10 },
+            alpha_q: auto_i(o.get("alpha_q"), 0, 100)?,
+            sharpness: auto_i(o.get("sharpness"), 0, 7)?,
         })
     }
 
     pub fn to_json(&self) -> Value {
-        json!({"enc": if self.svt { "svt" } else { "aom" }, "crf": self.crf, "preset": self.preset,
-               "aom_q": self.aom_q, "aom_speed": self.aom_speed})
+        json!({"q": self.q, "speed": self.speed, "chroma": self.chroma, "tune": self.tune, "depth": self.depth,
+               "alpha_q": self.alpha_q.map_or(json!("auto"), |v| json!(v)),
+               "sharpness": self.sharpness.map_or(json!("auto"), |v| json!(v))})
     }
 }
 
@@ -236,7 +249,7 @@ pub fn normalised(fmt: &str, opts: &Value) -> Result<Value, Error> {
     })
 }
 
-/// %g of a value with at most a few decimals (cjpegli's distance, SVT's crf): "1", "0.5", "25.25".
+/// %g of a value with at most a few decimals (cjpegli's distance): "1", "0.5", "25.25".
 fn fmt_g(x: f64) -> String {
     format!("{x}")
 }
@@ -660,30 +673,6 @@ fn encode_png_fast(img: View, icc: Option<&[u8]>) -> Result<Vec<u8>, Error> {
 // AVIF
 // ---------------------------------------------------------------------------------------------------
 
-/// avif.py `encode_avif_svt`: 10-bit 4:4:4 YUV through SvtAv1EncApp, muxed (alpha ignored: RGB only).
-pub fn encode_avif_svt(img: View, o: &AvifOpts, icc: Option<&[u8]>, exe: &Path, run: &Runner, req: Option<i64>) -> Result<Vec<u8>, Error> {
-    let td = TempDir::new("fie_avif_")?;
-    let (src, dst) = (td.0.join("in.yuv"), td.0.join("out.ivf"));
-    std::fs::write(&src, avif::rgb_to_yuv444p10(img.data, img.c)).map_err(|e| io_err(&src, e))?;
-    run.check(req)?;
-    let s = |v: &str| OsString::from(v);
-    let cmd: Vec<OsString> = vec![
-        exe.into(), s("-i"), src.into(), s("-w"), s(&img.w.to_string()), s("-h"), s(&img.h.to_string()),
-        s("--input-depth"), s("10"), s("--color-format"), s("444"), s("-n"), s("1"), s("--avif"), s("1"),
-        s("--tune"), s("3"), s("--crf"), s(&fmt_g(o.crf)), s("--preset"), s(&o.preset.to_string()),
-        s("--color-primaries"), s("1"), s("--transfer-characteristics"), s("13"),
-        s("--matrix-coefficients"), s("1"), s("--color-range"), s("1"),
-        s("--progress"), s("0"), s("-b"), dst.clone().into(),
-    ];
-    let r = run.run(&cmd, req)?;
-    let size = std::fs::metadata(&dst).map(|m| m.len()).unwrap_or(0);
-    if !r.ok() || size == 0 {
-        return Err(failed(format!("SvtAv1EncApp failed ({}): {}", r.code_str(), r.message(400))));
-    }
-    let data = std::fs::read(&dst).map_err(|e| io_err(&dst, e))?;
-    avif::mux(avif::ivf_payload(&data)?, img.w as u32, img.h as u32, icc, (1, 13, 1, 1))
-}
-
 /// What an encode gave: the file's bytes, the encoder's name (the UI shows it), the settings used.
 pub struct Encoded {
     pub data: Vec<u8>,
@@ -691,8 +680,7 @@ pub struct Encoded {
     pub used: Value,
 }
 
-/// output.py `encode_lossy`: JPEG / AVIF / lossy WebP. AVIF: SvtAv1EncApp when chosen and usable (exe
-/// there, no alpha), else rav1e with the "aom" settings (it replaces Pillow's aom, B4).
+/// output.py `encode_lossy`: JPEG / AVIF / lossy WebP. AVIF through libaom (alpha kept).
 pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, enc: &Encoders, run: &Runner, req: Option<i64>) -> Result<Encoded, Error> {
     match norm_fmt(fmt) {
         "JPEG" => {
@@ -702,17 +690,10 @@ pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, enc:
         }
         "AVIF" => {
             let o = AvifOpts::from(sub(opts, "avif"))?;
-            match enc.svt() {
-                Some(exe) if o.svt && img.c == 3 => {
-                    Ok(Encoded { data: encode_avif_svt(img, &o, icc, exe, run, req)?, encoder: "svt", used: o.to_json() })
-                }
-                _ => {
-                    run.check(req)?;
-                    let data = avif::encode_rav1e(img.data, img.w, img.h, img.c, o.aom_q, o.aom_speed, icc)?;
-                    run.check(req)?;
-                    Ok(Encoded { data, encoder: "rav1e", used: o.to_json() })
-                }
-            }
+            run.check(req)?;
+            let data = avif::encode_aom(img.data, img.w, img.h, img.c, &o, icc)?;
+            run.check(req)?;
+            Ok(Encoded { data, encoder: "aom", used: o.to_json() })
         }
         _ => {
             let o = WebpOpts::from(sub(opts, "webp"))?;
@@ -772,9 +753,12 @@ mod tests {
         assert_eq!(j(json!({"mode": "Dist", "q": 0, "d": 0.1875})).to_json(), json!({"mode": "d", "q": 1, "d": 0.188}));
         assert_eq!(j(json!({"q": "300", "d": 99})).to_json(), json!({"mode": "q", "q": 100, "d": 25.0}));
         assert!(JpegOpts::from(Some(&json!({"q": null}))).is_err());
-        let a = AvifOpts::from(Some(&json!({"crf": 25.13, "preset": "x", "enc": "aom", "aom_q": 2.5, "aom_speed": 99}))).unwrap();
-        assert_eq!(a.to_json(), json!({"enc": "aom", "crf": 25.25, "preset": 4, "aom_q": 2, "aom_speed": 10}));
-        assert_eq!(AvifOpts::from(Some(&json!({"crf": 0.1}))).unwrap().crf, 1.0);
+        let a = |v: Value| AvifOpts::from(Some(&v)).unwrap().to_json();
+        assert_eq!(a(json!({})), json!({"q": 80, "speed": 6, "chroma": "444", "tune": "iq", "depth": 10, "alpha_q": "auto", "sharpness": "auto"}));
+        assert_eq!(a(json!({"q": 2.5, "speed": 99, "chroma": "420", "tune": "SSIM", "depth": 8, "alpha_q": 120, "sharpness": "3"})),
+                   json!({"q": 2, "speed": 9, "chroma": "420", "tune": "ssim", "depth": 8, "alpha_q": 100, "sharpness": 3}));
+        assert_eq!(a(json!({"q": "x", "speed": -1, "chroma": 422, "tune": "vmaf", "depth": 12, "alpha_q": "auto", "sharpness": null})),
+                   json!({"q": 80, "speed": 0, "chroma": "444", "tune": "iq", "depth": 10, "alpha_q": "auto", "sharpness": "auto"}));
         assert_eq!(WebpOpts::from(None).unwrap().to_json(), json!({"lossless": true, "q": 90}));
         assert_eq!(WebpOpts::from(Some(&json!({"lossless": 0, "q": 50.5}))).unwrap().to_json(), json!({"lossless": true, "q": 50}));
         assert!(is_lossy("webp", &json!({"webp": {"lossless": false}})).unwrap());

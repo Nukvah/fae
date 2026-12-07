@@ -228,10 +228,13 @@ for (const f of PANELS) {
 makeField($('#jpegQ'), { obj: 'prefs', key: 'jpeg_q', label: 'Quality', min: 1, max: 100, smin: 50, smax: 100, step: 1, dec: 0, def: 90 });
 makeField($('#jpegD'), { obj: 'prefs', key: 'jpeg_d', label: 'Distance', min: 0, max: 25, smin: 0.3, smax: 4, step: 0.05, dec: 2, def: 1 });
 makeField($('#webpQ'), { obj: 'prefs', key: 'webp_q', label: 'Quality', min: 0, max: 100, smin: 50, smax: 100, step: 1, dec: 0, def: 90 });
-makeField($('#avifQ'), { obj: 'prefs', key: 'avif_crf', label: 'CRF', min: 1, max: 70, smin: 5, smax: 50, step: 0.25, dec: 2, def: 25 });
-makeField($('#avifS'), { obj: 'prefs', key: 'avif_preset', label: 'Preset', min: 0, max: 8, step: 1, dec: 0, def: 4 });
-makeField($('#aomQ'), { obj: 'prefs', key: 'aom_q', label: 'Quality', min: 0, max: 100, smin: 30, smax: 100, step: 1, dec: 0, def: 80 });
-makeField($('#aomS'), { obj: 'prefs', key: 'aom_speed', label: 'Speed', min: 0, max: 10, step: 1, dec: 0, def: 6 });
+/* AVIF (libaom): Quality 0-100 (100 best; aom's cq-level = (100 - q) x 63/100), Speed = cpu-used 0-9 */
+makeField($('#avifQ'), { obj: 'prefs', key: 'avif_q', label: 'Quality', min: 0, max: 100, smin: 30, smax: 100, step: 1, dec: 0, def: 80 });
+makeField($('#avifS'), { obj: 'prefs', key: 'avif_speed', label: 'Speed', min: 0, max: 9, step: 1, dec: 0, def: 6 });
+makeField($('#avifAQ'), { obj: 'prefs', key: 'avif_alpha_q', label: 'Alpha quality', min: 0, max: 100, smin: 30, smax: 100, step: 1, dec: 0, def: 90,
+  enabled: () => !S.prefs.avif_alpha_auto });
+makeField($('#avifSh'), { obj: 'prefs', key: 'avif_sharp', label: 'Sharpness', min: 0, max: 7, step: 1, dec: 0, def: 0,
+  enabled: () => !S.prefs.avif_sharp_auto });
 makeField($('#mpixFields'), { obj: 'stage', key: 'mpix', label: 'Target Mpix', min: 0.05, max: 100, smin: 0.1, smax: 24, step: 0.05, dec: 2, def: 2,
   enabled: () => S.stage.mode === 'Mpix' });
 makeField($('#wpFields'), { obj: 'stage', key: 'wp_pct', label: 'Percentile', min: 50, max: 100, step: 0.1, dec: 1, def: 99, enabled: () => S.stage.wp_on });
@@ -250,10 +253,14 @@ const syncFmt = segInit('#fmtSeg', () => S.prefs.fmt, v => { S.prefs.fmt = v; sa
 const syncJMode = segInit('#jModeSeg', () => S.prefs.jpeg_mode, v => { S.prefs.jpeg_mode = v; valueChanged('prefs'); });
 const syncWMode = segInit('#wModeSeg', () => S.prefs.webp_lossy ? 'lossy' : 'lossless',
   v => { S.prefs.webp_lossy = v === 'lossy'; savePrefsSoon(); fmtChanged(); });
-const syncAEnc = segInit('#aEncSeg', () => avifEnc(), v => { S.prefs.avif_enc = v; savePrefsSoon(); fmtChanged(); });
-/* AVIF encoder actually used: SVT-AV1 if chosen and possible (exe found, image without alpha), else rav1e (the "aom" settings; Pillow's aom before B4) */
-const svtUsable = () => !!S.cmp.svt && !(S.img && S.img.alpha);
-const avifEnc = () => S.prefs.avif_enc === 'svt' && svtUsable() ? 'svt' : 'aom';
+const avifSeg = (sel, key, conv = v => v) => segInit(sel, () => String(S.prefs[key]), v => { S.prefs[key] = conv(v); valueChanged('prefs'); });
+const syncAChroma = avifSeg('#aChromaSeg', 'avif_chroma');
+const syncATune = avifSeg('#aTuneSeg', 'avif_tune');
+const syncADepth = avifSeg('#aDepthSeg', 'avif_depth', Number);
+for (const [id, key] of [['#aAlphaAuto', 'avif_alpha_auto'], ['#aSharpAuto', 'avif_sharp_auto']]) {
+  $(id).addEventListener('change', e => { S.prefs[key] = e.target.checked; valueChanged('prefs'); syncPanel(); });
+}
+$('#avifMoreBtn').addEventListener('click', () => { S.prefs.avif_more = !S.prefs.avif_more; savePrefsSoon(); syncEncRow(); });
 function syncEncRow() {
   const f = S.prefs.fmt;
   $('#encRow').classList.toggle('show', f !== 'PNG');
@@ -261,18 +268,14 @@ function syncEncRow() {
   $('#jpegQ').style.display = S.prefs.jpeg_mode === 'd' ? 'none' : '';
   $('#jpegD').style.display = S.prefs.jpeg_mode === 'd' ? '' : 'none';
   $('#webpQ').style.display = S.prefs.webp_lossy ? '' : 'none';
-  // AVIF: encoder choice; SVT-AV1 is greyed out when it can't be used. Show the sliders of the encoder in use.
-  const svtBtn = $('#aEncSeg button[data-v="svt"]');
-  svtBtn.disabled = !svtUsable();
-  svtBtn.title = !S.cmp.svt ? 'SvtAv1EncApp.exe not found in encoders/' : (S.img && S.img.alpha) ? 'Not for images with alpha' : '';
-  syncAEnc();
-  const aom = avifEnc() === 'aom';
-  $('#avifSvt').style.display = aom ? 'none' : '';
-  $('#avifAom').style.display = aom ? '' : 'none';
-  const forced = S.prefs.avif_enc === 'svt' && aom;
-  $('#aomNote').textContent = !forced ? '' : !S.cmp.svt ? 'rav1e (SvtAv1EncApp.exe not found)'
-    : 'rav1e (this image has alpha)';
-  $('#aomNote').style.display = forced ? '' : 'none';
+  // AVIF: the "More" fold (bit depth, alpha quality for images with alpha, sharpness)
+  syncAChroma(); syncATune(); syncADepth();
+  $('#avifMore').classList.toggle('show', !!S.prefs.avif_more);
+  $('#avifMoreBtn').classList.toggle('on', !!S.prefs.avif_more);
+  $('#avifMoreBtn').textContent = S.prefs.avif_more ? 'Less' : 'More';
+  $('#avifAlpha').style.display = S.img && S.img.alpha ? '' : 'none';
+  $('#aAlphaAuto').checked = !!S.prefs.avif_alpha_auto;
+  $('#aSharpAuto').checked = !!S.prefs.avif_sharp_auto;
   syncEncChip();
 }
 /* Export block: the settings chip shows the current encoder setting; it opens the encoder popover above the block */
@@ -283,10 +286,10 @@ function syncEncChip() {
   if (f === 'PNG') { EncPop.close(); return; }
   $('#encChipTxt').textContent = f === 'JPEG' ? (P.jpeg_mode === 'd' ? 'd ' + Number(P.jpeg_d).toFixed(2) : 'q ' + P.jpeg_q)
     : f === 'WEBP' ? (P.webp_lossy ? 'q ' + P.webp_q : 'lossless')
-    : avifEnc() === 'svt' ? `crf ${Number(P.avif_crf)} · p${P.avif_preset}` : `q ${P.aom_q} · s${P.aom_speed}`;
+    : `q ${P.avif_q} · s${P.avif_speed}` + (P.avif_chroma === '420' ? ' · 4:2:0' : '');
   $('#encPopTitle').textContent = f === 'JPEG' ? 'JPEG · ' + (S.cmp.jpegli ? 'jpegli' : 'Pillow')
     : f === 'WEBP' ? 'WEBP · ' + (P.webp_lossy ? 'lossy' : 'lossless')
-    : 'AVIF · ' + (avifEnc() === 'svt' ? 'SVT-AV1 4:4:4' : 'rav1e');
+    : `AVIF · aom ${P.avif_chroma === '420' ? '4:2:0' : '4:4:4'} ${P.avif_depth}-bit`;
 }
 const EncPop = (() => {
   const blk = $('#exportBlock'), chip = $('#encChip'), pop = $('#encPop');

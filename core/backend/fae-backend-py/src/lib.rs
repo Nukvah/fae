@@ -351,7 +351,13 @@ fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// Optional parts this build has ("jpeg-simd": libjpeg-turbo's SIMD code, "rav1e-asm": rav1e's assembly).
+/// The version of the libaom linked in (AVIF's encoder), e.g. "v3.15.3".
+#[pyfunction]
+fn aom_version() -> String {
+    backend::avif::aom_version()
+}
+
+/// Optional parts this build has ("jpeg-simd": libjpeg-turbo's SIMD code, "aom-asm": libaom's assembly).
 #[pyfunction]
 fn features() -> Vec<&'static str> {
     let mut v = vec![];
@@ -359,7 +365,7 @@ fn features() -> Vec<&'static str> {
         v.push("jpeg-simd");
     }
     if cfg!(feature = "simd") {
-        v.push("rav1e-asm");
+        v.push("aom-asm");
     }
     v
 }
@@ -383,6 +389,7 @@ fn fae_backend(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(commands, m)?)?;
     m.add_function(wrap_pyfunction!(table, m)?)?;
     m.add_function(wrap_pyfunction!(features, m)?)?;
+    m.add_function(wrap_pyfunction!(aom_version, m)?)?;
     m.add_function(wrap_pyfunction!(geometry, m)?)?;
     m.add_function(wrap_pyfunction!(fit, m)?)?;
     m.add_function(wrap_pyfunction!(fit_scale, m)?)?;
