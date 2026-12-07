@@ -2,22 +2,18 @@
 /* Water caustics: light shimmering as if through moving water, splitting into faint rainbows where it
    bends (each colour's caustic lands a little apart). One WebGL fragment shader on a canvas.
 
-   Caustics.attach(host, { overlay }) puts a canvas into `host` and animates it while `host` is shown:
-   - the loading screen (#splash): drawn on the splash's own colour; this file loads right after #splash,
-     before the other scripts, and the effect stops when startup.js removes the splash;
-   - the dark veils behind the search, the Filters popover and Apply preset to… (overlay: light only, the
-     veil and the image show through); attached once the page has loaded, running only while they are open.
-   The waves ease in over 1 s once a window opens and out over .2 s when it closes (show / hide below).
+   Only on the splash window (splash.html): its panel (#splash), drawn on the panel's own colour, while the
+   splash is up. The app's own windows have no caustics.
 
    Nothing without a hardware WebGL context (failIfMajorPerformanceCaveat: software rendering would slow
    the app down) or when the shader doesn't compile. Reduced motion: one still frame. Tuned in a
-   standalone preview: strength .35 (overlays x1.4), size 1.2, speed .6, sharpness 8, rainbow .6, vignette .6, grey. */
+   standalone preview: strength .35, size 1.2, speed .6, sharpness 8, rainbow .6, vignette .6, grey. */
 const Caustics = (() => {
   const P = { strength: 0.35, scale: 1.2, speed: 0.6, sharp: 8.0, disp: 0.6, vig: 0.6, tint: [0.92, 0.92, 0.95] };
   const VS = 'attribute vec2 a; void main() { gl_Position = vec4(a, 0.0, 1.0); }';
   const FS = `
 precision highp float;
-uniform vec2 res; uniform float t, strength, scale, sharp, vig, disp, overlay; uniform vec3 tint, bg;
+uniform vec2 res; uniform float t, strength, scale, sharp, vig, disp; uniform vec3 tint, bg;
 // light focused by a moving water surface: an iterated sine warp of the plane, bright where it bunches up
 float caustic(vec2 p, float time) {
   vec2 i = p; float c = 1.0; const float inten = 0.005;
@@ -45,20 +41,18 @@ void main() {
   vec2 q = gl_FragCoord.xy / res - 0.5;
   float v = mix(1.0, smoothstep(0.85, 0.15, length(q * vec2(res.x / res.y, 1.0))), vig);
   vec3 add = tint * l * strength * v;
-  // overlay: premultiplied light over what is underneath; else on the background colour
-  gl_FragColor = overlay > 0.5 ? vec4(add, max(add.r, max(add.g, add.b))) : vec4(bg + add, 1.0);
+  gl_FragColor = vec4(bg + add, 1.0);
 }`;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  function attach(host, opts = {}) {
+  function attach(host) {
     if (!host || host.querySelector(':scope > canvas.fx')) return;
-    const overlay = !!opts.overlay;
     const cv = document.createElement('canvas');
     cv.className = 'fx';
     host.prepend(cv);
     let gl = null;
     try {
-      gl = cv.getContext('webgl', { antialias: false, alpha: overlay, premultipliedAlpha: true, depth: false,
+      gl = cv.getContext('webgl', { antialias: false, alpha: false, premultipliedAlpha: true, depth: false,
         stencil: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true });
     } catch (_) {}
     if (!gl) { cv.remove(); return; }
@@ -82,18 +76,16 @@ void main() {
       const loc = gl.getAttribLocation(prog, 'a');
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      for (const n of ['res', 't', 'strength', 'scale', 'sharp', 'vig', 'disp', 'overlay', 'tint', 'bg']) U[n] = gl.getUniformLocation(prog, n);
+      for (const n of ['res', 't', 'strength', 'scale', 'sharp', 'vig', 'disp', 'tint', 'bg']) U[n] = gl.getUniformLocation(prog, n);
     } catch (e) {
       console.warn('Caustics off:', e);
       cv.remove();
       return;
     }
-    // the host's own background colour (opaque mode), so the effect sits on it
+    // the host's own background colour, so the effect sits on it
     const bg = (getComputedStyle(host).backgroundColor.match(/\d+/g) || [35, 35, 38]).slice(0, 3).map(v => v / 255);
     gl.uniform3f(U.bg, bg[0], bg[1], bg[2]);
-    gl.uniform1f(U.overlay, overlay ? 1 : 0);
-    // over the veils a little stronger: they sit on a busier, lighter app than the plain splash
-    gl.uniform1f(U.strength, overlay ? P.strength * 1.4 : P.strength); gl.uniform1f(U.scale, P.scale); gl.uniform1f(U.sharp, P.sharp);
+    gl.uniform1f(U.strength, P.strength); gl.uniform1f(U.scale, P.scale); gl.uniform1f(U.sharp, P.sharp);
     gl.uniform1f(U.vig, P.vig); gl.uniform1f(U.disp, P.disp); gl.uniform3fv(U.tint, P.tint);
 
     let T = 23.0, last = 0, running = false;
@@ -117,29 +109,9 @@ void main() {
       running = true; last = 0;
       requestAnimationFrame(frame);
     };
-    // overlays open and close by a class on the host or its parent (.show): watch both
-    if (overlay) {
-      const mo = new MutationObserver(start);
-      for (let el = host; el && el !== document.body; el = el.parentElement) mo.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
-    }
     start();
   }
 
-  // the windows with the waves (search, Filters, Apply preset to…): show at once, and hide after a .2 s
-  // fade of the veil and its waves (style.css .closing); showing again during the fade cancels it
-  function show(el) { clearTimeout(el._fxHide); el.classList.remove('closing'); el.classList.add('show'); }
-  function hide(el) {
-    if (!el.classList.contains('show') || el.classList.contains('closing')) return;
-    el.classList.add('closing');
-    el._fxHide = setTimeout(() => el.classList.remove('show', 'closing'), 200);
-  }
-  const shown = el => el.classList.contains('show') && !el.classList.contains('closing');
-
-  // the dark veils behind the search and the Filters popover, once every script has built its part
-  window.addEventListener('DOMContentLoaded', () => {
-    attach(document.querySelector('#cmdPal .cpal-veil'), { overlay: true });
-    attach(document.querySelector('#filterPop .fp-veil'), { overlay: true });
-  });
   attach(document.getElementById('splash'));
-  return { attach, show, hide, shown };
+  return { attach };
 })();

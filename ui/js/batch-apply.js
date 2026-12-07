@@ -1,7 +1,6 @@
 'use strict';
 /* Edit › Apply preset to… and Edit › Paste edits to…: one edit preset, or the copied edits, onto many
-   images of the list at once. A window like the search and Filters (dark veil with the water caustics,
-   the same frosted box). Apply preset to… first shows Select preset: the presets as the Edit presets cards
+   images of the list at once. A window like the search and Filters (dark veil, the same frosted box). Apply preset to… first shows Select preset: the presets as the Edit presets cards
    (thumbnail of the current image through each, name, tools), with a search; a click on one goes on to the
    images. Paste edits to… starts at the images.
    Images: every image of the list as a card (thumbnail, file name), "Search images" top right. A card's
@@ -36,7 +35,6 @@ const BatchApply = (() => {
       <div class="fp-foot bp-foot"></div>
     </div>`;
   document.body.appendChild(wrap);
-  window.addEventListener('DOMContentLoaded', () => Caustics.attach(wrap.querySelector('.cpal-veil'), { overlay: true }));
   const $$ = s => wrap.querySelector(s);
   const grid = $$('.bp-cards'), pgrid = $$('.bp-presets'), search = $$('.fp-search'), src = $$('.bp-src');
 
@@ -44,7 +42,7 @@ const BatchApply = (() => {
   let step = 'images';                     // 'preset' (Select preset) | 'images'
   let lastClick = -1;                      // the last card clicked (Shift+click: a range)
   const sel = new Set(), done = new Set();  // file paths: selected, applied while the window is open
-  const isOpen = () => Caustics.shown(wrap);
+  const isOpen = () => Popup.shown(wrap);
 
   /* ---------- applying ---------- */
   // another image's state as it would show when opened (untouched: fresh edits, the current output settings)
@@ -181,12 +179,12 @@ const BatchApply = (() => {
     if (m === 'preset' && !ChainPresets.presets().length) { status('No edit presets yet: save one in Presets first'); return; }
     mode = m; preset = m === 'preset' ? p || null : null;
     sel.clear(); done.clear();
-    Caustics.show(wrap);
+    Popup.show(wrap);
     go(m === 'preset' && !preset ? 'preset' : 'images');
   }
   function close() {
     if (!isOpen()) return;
-    Caustics.hide(wrap); search.blur();
+    Popup.hide(wrap); search.blur();
     WP.clearThumbs();
     setTimeout(() => { if (!isOpen()) { grid.innerHTML = ''; pgrid.innerHTML = ''; } }, 220);
   }
