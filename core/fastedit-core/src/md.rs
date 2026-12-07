@@ -1,4 +1,4 @@
-//! Mid/Detail smoothing: self-guided filter of the luma (was md_base in fastedit/edit.py, OpenCV).
+//! Mid/Detail smoothing: self-guided filter of the luma .
 //!
 //!   m = box(y), v = box(y*y) - m*m, a = v / (v + eps), b = m - a*m, base = box(a)*y + box(b)
 //!
@@ -11,7 +11,7 @@ pub const MD_RADIUS_1440: f64 = 26.0;
 pub const MD_EPS: f32 = 0.01;
 const BAND: usize = 128;
 
-/// Window radius for an image `height` pixels high (26 px at 1440p), Python's round (half to even).
+/// Window radius for an image `height` pixels high (26 px at 1440p), rounded half to even.
 pub fn md_radius(height: usize) -> usize {
     ((MD_RADIUS_1440 * height as f64 / 1440.0).round_ties_even() as usize).max(1)
 }
@@ -175,7 +175,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn radius_rounds_like_python() {
+    fn radius_rounds_half_to_even() {
         assert_eq!(md_radius(1440), 26);
         assert_eq!(md_radius(720), 13);
         assert_eq!(md_radius(1), 1);

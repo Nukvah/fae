@@ -1,4 +1,4 @@
-//! The filter kit (G7, docs/filter-kit.md): filters described by `filters/<id>.json` and written as
+//! The filter kit (docs/filter-kit.md): filters described by `filters/<id>.json` and written as
 //! `filters/<id>.wgsl`, run by generic host code. build.rs turns the folder into [`FILTERS`]; a step is
 //! [`Step::fx`] (id, the parameters in field order, opacity); the passes come from the filter's kind:
 //!
@@ -9,7 +9,7 @@
 //!   `stats()` once to make up to 64 numbers, then `fx(c, at)` with `stat(i)`.
 //!
 //! Every kind ends in kit/common.wgsl `finish`: round, clamp, opacity from a host f64 table. Kit
-//! filters exist only on the GPU: without one they are skipped (fastedit/core.py, the CPU preview).
+//! filters exist only on the GPU: without one they are skipped (the CPU preview).
 
 use crate::sharp::{blur_k, gauss_kernel, small_sigma};
 use crate::{bind_group_at, Aux, Gpu, Kind, Pass, Pipe, Step, COMMON_WGSL};

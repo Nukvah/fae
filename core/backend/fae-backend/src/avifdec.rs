@@ -1,4 +1,4 @@
-//! Opening AVIF files (B4): the container (HEIF boxes: the primary item, its alpha item, colour, ICC,
+//! Opening AVIF files: the container (HEIF boxes: the primary item, its alpha item, colour, ICC,
 //! rotation / mirroring), AV1 decoding with rav1d (the Rust port of dav1d, the decoder Pillow's libavif
 //! uses) and YUV → RGB as libavif's own conversion (float, bilinear chroma). Grids, image sequences
 //! without a primary item and premultiplied alpha answer Unknown (the shell opens those itself).
@@ -107,7 +107,7 @@ pub struct Container {
     alpha: Option<Vec<u8>>,
     nclx: Option<(u16, u16, u16, bool)>,
     icc: Option<Vec<u8>>,
-    /// Pillow's EXIF orientation from irot / imir
+    /// The EXIF orientation from irot / imir
     orientation: u32,
 }
 

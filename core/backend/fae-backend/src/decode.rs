@@ -1,13 +1,12 @@
-//! Opening images (wave B1): the bytes of a file → 8-bit RGB or RGBA, upright, plus its ICC profile, as
-//! fastedit/engine.py did with Pillow (`Image.open` + `prepare`: EXIF orientation, then RGB, or RGBA when
-//! the image has alpha or a transparent colour). The decoders were chosen to give Pillow's pixels:
+//! Opening images: the bytes of a file → 8-bit RGB or RGBA, upright (EXIF orientation applied), plus its
+//! ICC profile; RGBA when the image has alpha or a transparent colour. The decoders:
 //! - JPEG: jpegli's decoder (fae-jpegli, built in; its pixels differ slightly from Pillow's libjpeg-turbo),
 //!   CMYK / YCCK converted with Pillow's integer formula (inverted when the file has an Adobe marker);
 //! - PNG: the png crate (palette, low bit depths and tRNS expanded, 16 bits → the high byte, as Pillow's
 //!   raw modes do; **16-bit grey is scaled the same way** — Pillow clipped it, so such files opened white);
 //! - WebP: image-webp; GIF: the first frame; TIFF, BMP, PNM, TGA: the image crate; ICO: the largest entry;
 //! - JPEG XL: jxl-oxide; HEIC / HEIF: zune-heic, heic-rs for 10-bit (heif.rs);
-//! - AVIF: not here yet → [`Error`] kind Unknown: the shell opens it itself (Pillow) until B4.
+//! - AVIF: rav1d (avifdec.rs).
 
 use crate::{heif, Error, ErrorKind};
 
@@ -76,9 +75,9 @@ pub fn decode(data: &[u8], ext: &str) -> Result<Image, Error> {
     decode_draft(data, ext, None)
 }
 
-/// [`decode`], with Pillow's `draft(mode, size)` for JPEG (B2, file-list thumbnails): decoded at 1/2,
+/// [`decode`], with a draft size for JPEG (file-list thumbnails): decoded at 1/2,
 /// 1/4 or 1/8 by libjpeg's DCT scaling, the largest step that keeps both sides at least `size`.
-/// Other formats decode at full size (Pillow's draft does nothing for them).
+/// Other formats decode at full size.
 pub fn decode_draft(data: &[u8], ext: &str, draft: Option<(u32, u32)>) -> Result<Image, Error> {
     let format = sniff(data, ext).ok_or_else(|| unsupported("unknown image format"))?;
     let (mut img, exif) = match format {
@@ -94,7 +93,7 @@ pub fn decode_draft(data: &[u8], ext: &str, draft: Option<(u32, u32)>) -> Result
         "jxl" => (jxl(data)?, None),
         // the decoder applies the file's rotation / mirroring itself (no EXIF orientation left to apply)
         "heif" => (heif::decode(data)?, None),
-        // the rotation / mirroring boxes as an orientation, as Pillow's AVIF plugin reports them (B4)
+        // the rotation / mirroring boxes as an orientation, as an EXIF orientation
         "avif" => {
             let (mut im, o) = crate::avifdec::decode(data)?;
             orient(&mut im, o);

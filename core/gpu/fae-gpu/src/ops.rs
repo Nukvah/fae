@@ -1,5 +1,5 @@
 //! Whole-image work of the steps that need more than the pixel itself: the passes that run before
-//! a step's per-pixel pass (G3). Mid/Detail: the guided filter of the luma, as the CPU core's md.rs
+//! a step's per-pixel pass. Mid/Detail: the guided filter of the luma, as the CPU core's md.rs
 //! (box means with mirrored edges, radius 26 px at 1440 px height, eps 0.01).
 
 use crate::{bind_group, bind_group_at, Gpu, Pass, Pipe};

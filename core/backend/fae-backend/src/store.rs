@@ -1,4 +1,4 @@
-//! The app's JSON files (settings, presets), read and written as fastedit/api.py did: read failures give
+//! The app's JSON files (settings, presets), read and written safely: read failures give
 //! an empty object, files are written whole (to `<file>.tmp`, then swapped in, so a crash can't leave
 //! half a file), 2-space indentation, key order kept.
 

@@ -1,4 +1,4 @@
-//! Pillow's resampling, ported (wave B2): `Image.resize` (Resample.c: separable filters with fixed-point
+//! Pillow's resampling, ported: `Image.resize` (Resample.c: separable filters with fixed-point
 //! coefficients, horizontal pass then vertical), `Image.reduce` (Reduce.c: box averages) and the
 //! premultiplied path Pillow takes for RGBA. Same integer maths in the same order, so the results are
 //! identical to Pillow's. Rows run in parallel.
@@ -334,7 +334,7 @@ pub fn unpremultiply(mut p: Px) -> Px {
     p
 }
 
-/// `Image.resize(size, filter, box, reducing_gap)` for RGB / RGBA (box: Python floats, None = whole image).
+/// `Image.resize(size, filter, box, reducing_gap)` for RGB / RGBA (box: floats, None = whole image).
 pub fn resize(src: View, size: (usize, usize), f: Filter, bx: Option<[f64; 4]>, reducing_gap: Option<f64>) -> Px {
     let full = [0.0, 0.0, src.w as f64, src.h as f64];
     let mut bx = bx.unwrap_or(full);

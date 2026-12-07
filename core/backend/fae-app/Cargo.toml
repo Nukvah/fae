@@ -2,7 +2,7 @@
 name = "fae-app"
 version.workspace = true
 edition.workspace = true
-description = "Fae: the Tauri shell around the Rust back end (B7, docs/rust-backend-plan.md)"
+description = "Fae: the Tauri shell around the Rust back end"
 
 [[bin]]
 name = "Fae"

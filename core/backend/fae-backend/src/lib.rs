@@ -42,10 +42,10 @@ pub struct Config {
     pub settings: PathBuf,
     /// fae_presets.json (the tool presets and edit presets)
     pub presets: PathBuf,
-    /// the GPU core is off for the session (--no-gpu / FAE_NO_GPU; B5): Process and the encoded compare
+    /// the GPU core is off for the session (--no-gpu / FAE_NO_GPU): Process and the encoded compare
     /// render on the CPU core
     pub no_gpu: bool,
-    /// the UI's folder (index.html, js/, …) the HTTP handlers serve (B6); None: only /preview and /thumb
+    /// the UI's folder (index.html, js/, …) the `fae` protocol serves; None: only /preview and /thumb
     pub ui_dir: Option<PathBuf>,
 }
 
@@ -118,17 +118,17 @@ pub const SHELL_COMMANDS: &[(&str, &str)] = &[
 
 pub struct Backend {
     cfg: Config,
-    /// the stage: opened images, previews, the current stage image (B3)
+    /// the stage: opened images, previews, the current stage image
     stage: stage::Stage,
     /// cancelling the encoded compare's older requests and Process
     runner: run::Runner,
-    /// the CPU and GPU cores (B5)
+    /// the CPU and GPU cores
     cores: render::Cores,
-    /// the last encoded compare (key, result), so a preview-size change doesn't encode again (B5)
+    /// the last encoded compare (key, result), so a preview-size change doesn't encode again
     lossy: std::sync::Mutex<Option<(String, Lossy)>>,
-    /// the file list's thumbnails (B6)
+    /// the file list's thumbnails
     thumbs: app::Thumbs,
-    /// the images given on the command line, collected (B6)
+    /// the images given on the command line, collected
     initial: std::sync::Mutex<Vec<String>>,
 }
 
@@ -141,8 +141,8 @@ struct Lossy {
     ms: f64,
 }
 
-/// What an error of a Process job / the encoded compare shows (api.py: "<Type>: <message>").
-/// An error as the UI shows it (Python's exception names, as api.py reported them).
+/// What an error of a Process job / the encoded compare shows ("<Type>: <message>").
+/// An error as the UI shows it (the type names the UI knows).
 pub fn job_error(e: &Error) -> String {
     match e.kind {
         ErrorKind::Io => format!("OSError: {}", e.message),
@@ -180,8 +180,7 @@ impl Backend {
         decode::decode(&data, &ext)
     }
 
-    /// The file list's thumbnail of an image file (B2): JPEG bytes, at most `max` × `max` pixels (as
-    /// engine.py's `_make_thumb`). Kind Unknown for a format the back end doesn't open yet.
+    /// The file list's thumbnail of an image file: JPEG bytes, at most `max` × `max` pixels. Kind Unknown for a format the back end doesn't open yet.
     pub fn thumb_file(&self, path: &Path, max: u32) -> Result<Vec<u8>, Error> {
         let data = std::fs::read(path).map_err(|e| Error::new(ErrorKind::Io, format!("{}: {e}", path.display())))?;
         let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
@@ -215,36 +214,35 @@ impl Backend {
         self.stage.preview(token)
     }
 
-    /// JPEG / AVIF / lossy WebP (B4; output.py `encode_lossy`). `req`: the encoded compare's request id
+    /// JPEG / AVIF / lossy WebP. `req`: the encoded compare's request id
     /// (below-normal priority, cancelled by a newer one); None for Process.
     pub fn encode_lossy(&self, img: px::View, fmt: &str, opts: &Value, icc: Option<&[u8]>, req: Option<i64>) -> Result<encode::Encoded, Error> {
         self.runner.check(req)?;
         encode::encode_lossy(img, fmt, opts, icc, &self.runner, req)
     }
 
-    /// Encode and write next to `src` as `<name>_<w>x<h>.<ext>` (B4; output.py `save_image`).
+    /// Encode and write next to `src` as `<name>_<w>x<h>.<ext>`.
     pub fn save(&self, img: px::View, src: &str, fmt: &str, icc: Option<&[u8]>, opts: &Value) -> Result<PathBuf, Error> {
         encode::save(img, src, fmt, icc, opts, &self.runner)
     }
 
     /// The images given on the command line (files and folders): collected now, the UI asks for them
-    /// with `initial_files` (B6).
+    /// with `initial_files`.
     pub fn set_initial(&self, paths: &[String]) {
         *self.initial.lock().unwrap() = app::collect(paths);
     }
 
-    /// The CPU and GPU cores (B5).
+    /// The CPU and GPU cores.
     pub fn cores(&self) -> &render::Cores {
         &self.cores
     }
 
-    /// Compile the GPU core's shaders in the background (app start; core.py `warm_gpu`).
+    /// Compile the GPU core's shaders in the background (app start).
     pub fn warm_gpu(&self) {
         self.cores.warm()
     }
 
-    /// The stage of a job + the whole edit at full resolution (what Process writes; api.py
-    /// `_render_full`): the image (RGB, or RGBA with the stage's alpha untouched), the source's ICC
+    /// The stage of a job + the whole edit at full resolution (what Process writes): the image (RGB, or RGBA with the stage's alpha untouched), the source's ICC
     /// profile, the kit filters the CPU core left out.
     pub fn render_job(&self, job: &Value) -> Result<(px::Px, Option<Vec<u8>>, Vec<String>), Error> {
         let path = job.get("path").and_then(Value::as_str).ok_or_else(|| Error::new(ErrorKind::BadArgs, "job: no path"))?;
@@ -266,7 +264,7 @@ impl Backend {
         Ok((out, icc, skipped))
     }
 
-    /// api.py `process`: render, encode and save each job next to its source. `progress(i, n, result)`
+    /// Render, encode and save each job next to its source. `progress(i, n, result)`
     /// after each image of a batch of more than one (the shell: window.onProcessProgress). The results:
     /// {"path", "ok": true, "out", "skipped"?: [kit filter ids left out]} or {"path", "ok": false, "error"}.
     /// process_cancel stops it: the image being encoded with an external encoder at once, otherwise once
@@ -305,7 +303,7 @@ impl Backend {
         results
     }
 
-    /// api.py `lossy_preview`: the fully edited image encoded with the lossy format, decoded again, as
+    /// The fully edited image encoded with the lossy format, decoded again, as
     /// preview pixels (token) + its size in bytes, the encode's time, the encoder and the settings used.
     /// A newer request (or lossy_cancel) stops it: {"ok": false, "cancelled": true}.
     pub fn lossy_preview(&self, job: &Value, fmt: &str, opts: &Value, req: i64, full: f64) -> Value {
@@ -358,7 +356,7 @@ impl Backend {
             "get_settings" => Ok(store::read_object(&self.cfg.settings, true)),
             "save_settings" => {
                 let a = args_n(name, args, 1)?;
-                // as api.py: failures are ignored, the UI is told it worked
+                // failures are ignored, the UI is told it worked
                 let _ = store::write_json(&self.cfg.settings, &a[0]);
                 Ok(Value::Bool(true))
             }

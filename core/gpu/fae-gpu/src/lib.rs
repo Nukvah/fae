@@ -134,8 +134,8 @@ pub fn parse_backends(s: &str) -> Option<wgpu::Backends> {
     if b.is_empty() { None } else { Some(b) }
 }
 
-/// The kinds of steps the GPU runs: every tool (G2: the per-pixel ones; G3: Mid/Detail, Perceptual
-/// Saturation's perceptual mode, Super Contrast; G4: Sharpen, as steps at the end of the chain).
+/// The kinds of steps the GPU runs: every tool (the per-pixel ones; Mid/Detail, Perceptual
+/// Saturation's perceptual mode, Super Contrast; Sharpen, as steps at the end of the chain).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Curves = 0,
@@ -444,7 +444,7 @@ pub(crate) fn mix_table(op: f64, v: impl Fn(usize) -> f64) -> Vec<f32> {
     t
 }
 
-/// The tool kinds the GPU can run (names as in fastedit/core.py's steps; "sharp" = the Sharpen tool).
+/// The tool kinds the GPU can run (names as in the UI's steps; "sharp" = the Sharpen tool).
 /// "fx" = a filter of the filter kit (fx.rs), GPU only.
 pub const PORTED: &[&str] = &["point", "adjust", "curves", "bw", "film", "sc", "sharp", "fx"];
 

@@ -1,7 +1,7 @@
 @echo off
 rem Builds the Rust core: WebAssembly for the live preview -> ui\wasm\
 rem Needs Rust (https://rustup.rs, with the "Desktop development with C++" / MSVC build tools).
-rem The app needs the core (there is no NumPy / JS fallback), so build.bat stops when this fails.
+rem The app needs the core (there is no JS fallback), so build.bat stops when this fails.
 setlocal
 cd /d "%~dp0"
 

@@ -1,5 +1,4 @@
-//! App plumbing (wave B6), as fastedit/engine.py `collect` / `make_thumb` and fastedit/app.py's local HTTP
-//! server did it:
+//! App plumbing:
 //! - [`collect`]: paths → the image files in them (folders walked in sorted order, as `os.walk`);
 //! - [`Thumbs`]: the file list's thumbnails, cached by path and modification time, two made at a time;
 //! - [`serve`]: the page's requests → (status, headers, body): the UI files, `/preview/<token>`,
@@ -11,13 +10,13 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::SystemTime;
 
-/// config.py IMAGE_EXTS: the files the file list takes.
+/// The files the file list takes.
 pub const IMAGE_EXTS: &[&str] = &[
     ".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff", ".avif", ".heic", ".heif", ".hif", ".jxl",
     ".ico", ".ppm", ".pgm", ".tga",
 ];
 
-/// config.py THUMB_SIZE × 2: the thumbnails' longest side.
+/// The thumbnails' longest side (twice the list's thumbnail size, for HiDPI).
 pub const THUMB_MAX: u32 = 224;
 const THUMB_CACHE: usize = 1000;
 
@@ -72,7 +71,7 @@ fn walk(top: &str, out: &mut Vec<String>) {
     }
 }
 
-/// engine.py `collect`: files → themselves when they are images, folders → the images in them (all
+/// Files → themselves when they are images, folders → the images in them (all
 /// levels, sorted), anything else left out.
 pub fn collect(paths: &[String]) -> Vec<String> {
     let mut files = vec![];
@@ -104,7 +103,7 @@ pub struct Thumbs {
 }
 
 impl Thumbs {
-    /// engine.py `make_thumb`: cached by (normcase(abspath), mtime); at most two made at a time.
+    /// Cached by (normalised absolute path, mtime); at most two made at a time.
     pub fn get(&self, path: &str, make: impl FnOnce() -> Result<Vec<u8>, crate::Error>) -> Result<Arc<Vec<u8>>, crate::Error> {
         let key = std::fs::metadata(path).and_then(|m| m.modified()).ok().map(|t| (path_key(path), Some(t)));
         if let Some(k) = &key {
@@ -151,7 +150,7 @@ fn path_key(path: &str) -> String {
 
 // ---- the HTTP handlers ------------------------------------------------------------------------------
 
-/// app.py MIME
+/// The content types of the UI's files.
 fn mime(path: &Path) -> &'static str {
     match path.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
         Some("html") => "text/html; charset=utf-8",
@@ -200,7 +199,7 @@ impl Response {
         text(status, msg)
     }
 
-    /// The headers app.py's handler sent (Content-Length aside): the type, Cache-Control (an hour for
+    /// The response headers (Content-Length aside): the type, Cache-Control (an hour for
     /// thumbnails, nothing else kept), and with `coi` the cross-origin isolation ones that let the page use
     /// SharedArrayBuffer (the threaded WebAssembly preview).
     pub fn headers(&self, coi: bool) -> Vec<(&'static str, &'static str)> {
@@ -238,7 +237,7 @@ fn ui_file(ui_dir: &Path, rel: &str) -> Option<PathBuf> {
 }
 
 impl Backend {
-    /// app.py's Handler.do_GET: the response to GET `target` (path + query, as the request line has it).
+    /// The response to GET `target` (path + query, as the request line has it).
     pub fn serve(&self, target: &str) -> Response {
         let (path, query) = target.split_once('?').unwrap_or((target, ""));
         let path = path.split_once('#').map_or(path, |(p, _)| p);

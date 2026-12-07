@@ -1,7 +1,6 @@
-//! Fae.exe: the Tauri shell around the Rust back end (B7, docs/rust-backend-plan.md). It does what the
-//! pywebview shell (app.py, api.py, winchrome.py until B7) did, nothing more:
+//! Fae.exe: the Tauri shell around the Rust back end. It does only this:
 //! - the window (frameless on Windows: the UI's top bar is the title bar; --native-frame keeps the frame);
-//! - the page and its pixels: the `fae` protocol answers as the B6 local server did (Backend::serve: the
+//! - the page and its pixels: the `fae` protocol answers with Backend::serve (the
 //!   UI files, /preview/<token>, /thumb; the same headers, cross-origin isolation included);
 //! - the commands: one Tauri command, `call(name, args)`, runs the back end's command table; the shell's own
 //!   commands (window buttons, dialogs, Ctrl+V, reveal in Explorer, Process with its progress) are here;

@@ -8,7 +8,7 @@
    splash window (an older shell, a page opened another way) #splash covers this window instead.
 
    The splash covers the window from the first paint until the app can be used: init.js has asked
-   Python for everything it needs (Boot.mark('init')), the GPU core has started or is known to be
+   the back end for everything it needs (Boot.mark('init')), the GPU core has started or is known to be
    unavailable (GV.started), the CPU core's worker is ready or failed (WP), and the page isn't blocked
    any more (two frames in a row on time). Its bar follows the GPU core compiling its shaders
    (gpu-view.js: all of them now, so none compiles later while the app is in use).

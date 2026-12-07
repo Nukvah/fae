@@ -1,8 +1,8 @@
 'use strict';
 /* Fae - front end.
-   Python delivers the "stage" image (resize + White-Patch + Gray-Edge); everything after
+   The back end delivers the "stage" image (resize + White-Patch + Gray-Edge); everything after
    that (point correction, curves, clipping views) runs here, live, on every change.
-   Process sends the same parameters back to Python, which applies identical math at full res.
+   Process sends the same parameters back to the back end, which applies identical math at full res.
    The scripts in ui/js are plain (non-module) scripts sharing one global scope, loaded in the order
    listed in index.html; code that runs while loading may only use what earlier files defined. */
 

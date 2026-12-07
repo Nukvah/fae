@@ -10,7 +10,7 @@ function jobFor(f, isCur) {
   const E = computeEdit(effectiveEdit(st.edit));
   const edit = Object.assign(jobEdit(E), { sharp: E.sharp });
   // a non-default chain (order, or a tool more than once): the steps in order, each with its own
-  // instance's tables, that tool's fields only (fastedit/core.py _steps)
+  // instance's tables, that tool's fields only
   if (E.steps) edit.steps = E.steps.map(s => {
     if (s.t === 'fx') return { t: 'fx', fx: s.fx };          // plain values already (fxParams)
     const o = { t: s.t }, je = s === E ? edit : jobEdit(s);

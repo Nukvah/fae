@@ -70,7 +70,7 @@ impl Step<'_> {
     }
 }
 
-/// A step that owns its tables (what the Python binding builds from its arguments); `step()` lends it
+/// A step that owns its tables (what the WebAssembly binding builds from its arguments); `step()` lends it
 /// out as a `Step`.
 pub enum StepBuf {
     Point { k: f64, o: f64, gains: Option<[f64; 3]> },

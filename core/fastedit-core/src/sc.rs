@@ -1,4 +1,4 @@
-//! Filter Super Contrast: sc_finish (and sc_luts, sc_contrast, dc_maps) in fastedit/edit.py.
+//! Filter Super Contrast: sc_finish (and sc_luts, sc_contrast, dc_maps) .
 //!
 //! Works in place on the edited image (curves not applied yet), then applies the curves:
 //!   1. channel histograms -> Correct Color Cast curves (sc_luts) and Correct Contrast (stretch
@@ -331,7 +331,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dc_reflect_matches_python() {
+    fn dc_reflect_mirrors() {
         // [_dc_reflect(i, 4) for i in range(-3, 9)] -> [2, 1, 0, 0, 1, 2, 3, 3, 2, 1, 0, 0]
         let got: Vec<usize> = (-3..9).map(|i| dc_reflect(i, 4)).collect();
         assert_eq!(got, [2, 1, 0, 0, 1, 2, 3, 3, 2, 1, 0, 0]);

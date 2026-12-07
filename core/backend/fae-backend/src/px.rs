@@ -1,5 +1,5 @@
 //! Pixels between the stage's steps: w × h, 3 (RGB) or 4 (RGBA) interleaved 8-bit channels, rows top
-//! to bottom (what decode.rs gives, and what fastedit/ handed around as Pillow images).
+//! to bottom (what decode.rs gives).
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Px {
@@ -51,7 +51,7 @@ impl From<crate::decode::Image> for Px {
     }
 }
 
-/// Borrowed pixels (the caller's buffer, e.g. Python bytes: no copy on the way in).
+/// Borrowed pixels (the caller's buffer: no copy on the way in).
 #[derive(Clone, Copy, Debug)]
 pub struct View<'a> {
     pub w: usize,

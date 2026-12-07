@@ -1,4 +1,4 @@
-//! Filter Perceptual Saturation (APPROXIMATION): ps_grid / ps_finish in fastedit/edit.py.
+//! Filter Perceptual Saturation (APPROXIMATION): ps_grid / ps_finish.
 //!
 //! Pass A: chain up to the Filter -> `fin` (filter input) and `fmid` (Warmth / Saturation,
 //!         rounded), plus per-band sums of `fmid` on the 45-row grid (integers: exact, so the
@@ -292,7 +292,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reflect_matches_numpy() {
+    fn reflect_mirrors() {
         // _ps_reflect(np.arange(-3, 8), 5) -> [3 2 1 0 1 2 3 4 3 2 1]
         let got: Vec<usize> = (-3..8).map(|i| reflect(i, 5)).collect();
         assert_eq!(got, [3, 2, 1, 0, 1, 2, 3, 4, 3, 2, 1]);

@@ -2,7 +2,7 @@
 /* Edit presets (redesign section 4): the whole edit in one preset — the values of Adjustments, Curves,
    the filters and Sharpen, which of them are switched off, the order they run in, and the Resize and
    Color balance settings. Crop and Point correction (both belong to one image) and the output format
-   stay with the image. Resize and Color balance are worked out by Python before the live preview, so a
+   stay with the image. Resize and Color balance are worked out by the back end before the live preview, so a
    hover preview and the thumbnails show the rest; they take effect when the preset is applied. The Presets button in the top bar (before Copy edits) opens a grid of cards: thumbnail
    of the current image through the preset, name, the preset's tools in order; hover previews it on the
    image, click (or Apply) applies it as one undo step; ⋯ = rename / update with current edits / delete.
@@ -101,7 +101,7 @@ const ChainPresets = (() => {
     const base = saved || S.edit;
     saved = null; chip.classList.remove('show');
     S.edit = applied(base, p);
-    if (p.stage) {                              // Resize / Color balance: a new stage from Python
+    if (p.stage) {                              // Resize / Color balance: a new stage from the back end
       const before = JSON.stringify(stageOf(S.stage));
       Object.assign(S.stage, p.stage.resize, p.stage.color);
       if (JSON.stringify(stageOf(S.stage)) !== before) valueChanged('stage');
