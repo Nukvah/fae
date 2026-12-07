@@ -23,7 +23,7 @@ Priorities: **P1** blocks a good release or will break the build, **P2** is the 
 | 9 | ~~Tests: retire the Python ports~~ (done: the Python tests are gone) | — | — |
 | 10 | Automatic test runs (GitHub Actions) | P3 | 1 session |
 | 11 | Docs that no longer match the code | P3 | small |
-| 12 | Smaller clean-ups (versions, spike page, build without Python, icon) | P3 | small |
+| 12 | Smaller clean-ups (versions, spike page, icon) | P3 | small |
 
 ## P1 — before the next release
 
@@ -76,7 +76,7 @@ The `development.md` "Not yet" line goes when this is done.
   `edit-math.js`: "shared with Python"). Comments only.
 
 ### 4. Release packaging
-Today a release is a zip of `dist\Fae` (Fae.exe, `ui\`, `encoders\`, `heif\`). Still open from B7:
+Today a release is a zip of `dist\Fae` (Fae.exe, `ui\`, `encoders\`). Still open from B7:
 - **Installer.** Tauri can build one (`cargo tauri build`, NSIS or MSI; `tauri.conf.json` has
   `"bundle": {"active": false}` now). Per-user install (no admin), Start menu entry, uninstaller, and an
   "Open with Fae" entry for image files (optional). Keep the zip as the portable version.
@@ -84,8 +84,7 @@ Today a release is a zip of `dist\Fae` (Fae.exe, `ui\`, `encoders\`, `heif\`). S
   copy in `Program Files` can't write there. Installed: `%APPDATA%\Fae`; portable (zip): next to Fae.exe as
   now (e.g. a `portable` marker file next to the exe). `paths.rs` is the one place to change.
 - **Licences.** The repository has no LICENSE of its own, and the release ships third-party code that
-  asks for its notice to be included: libheif / libde265 (LGPL, loaded as DLLs, which suits the LGPL),
-  rav1d, libaom, libjpeg-turbo, libwebp, jpegli, the fonts (OFL, already there) and the emoji
+  asks for its notice to be included: zune-heic, heic-rs, rav1d, libaom, libjpeg-turbo, libwebp, jpegli, the fonts (OFL, already there) and the emoji
   (already there). A `THIRD-PARTY.txt` in the zip / installer, generated where possible
   (`cargo about` for the Rust crates). Choosing Fae's own licence is the owner's decision.
 - **Code signing (later).** Unsigned exes get Windows SmartScreen's warning on first run. A certificate
@@ -162,9 +161,6 @@ There is no CI: every check runs by hand. A GitHub Actions workflow on a Windows
   it) and the crates following it, or say in `development.md` which one is the app's.
 - **`ui/gpu-spike.html`, `--gpu-spike`:** the G0 feasibility page. Remove unless it is still used to check a
   new PC.
-- **Building without Python:** Python is still needed to build the app (maturin for the test extensions,
-  and `copy_heif.py` takes libheif from pillow-heif). The app build could fetch a pinned libheif instead;
-  only worth it if someone else is to build Fae.
 - **`preview 1.webp`** in the repository root: move to `docs/images/` with the screenshots the README
   wants (`<!-- more screenshots go here -->`).
 - **Icon at small sizes:** checked the 16, 24 and 32 px images in `icon.ico`: the wings read well; the

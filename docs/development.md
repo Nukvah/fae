@@ -5,11 +5,10 @@ How to build Fae.exe, run the tests, and how the cores fit together. Back to the
 ## Requirements
 
 - Windows 10/11 with the WebView2 runtime (part of Windows; the bundled encoders are Windows builds)
-- To build: Rust from https://rustup.rs (MSVC build tools) and Python 3.10+ (only for pillow-heif's libheif,
-  for HEIC): `pip install -r requirements.txt`
+- To build: Rust from https://rustup.rs (MSVC build tools), CMake and Perl (libaom); no Python
 
-HEIC / HEIF open through the libheif that comes with `pillow-heif` (`build.bat` copies it into `heif\` next to
-`Fae.exe`); JPEG XL, AVIF and the rest are built in.
+Every format opens with code built into `Fae.exe`. HEIC / HEIF: zune-heic (pure Rust; its RGB matches libheif's
+to within 1), and heic-rs for the 10-bit files zune-heic can't open yet (cameras' `.HIF`). JPEG XL: jxl-oxide.
 
 ### Encoders
 
@@ -36,7 +35,7 @@ The app shows which encoder is in use.
 ## Building and running
 
 ```
-build.bat                             # -> dist\Fae\Fae.exe (with ui\, encoders\, heif\ next to it); zip dist\Fae
+build.bat                             # -> dist\Fae\Fae.exe (with ui\, encoders\ next to it); zip dist\Fae
 dist\Fae\Fae.exe [images or folders...]
 dist\Fae\Fae.exe --debug              # opens the web inspector
 dist\Fae\Fae.exe --selftest           # checks the window (cross-origin isolation, WASM, threads) and the cores
@@ -85,7 +84,7 @@ The Python back end moved to Rust wave by wave (`core/backend/`, plan in `docs/r
 table of commands, run by the app (`core/backend/fae-app`, the Tauri shell: window, dialogs, drag-drop,
 Ctrl+V). `ui/js/bridge.js` is
 the only UI file that knows the shell. In Rust: settings, presets, opening images (with the same pixels
-Pillow gave, AVIF through rav1d; HEIC through the libheif that comes with pillow-heif; with
+Pillow gave, AVIF through rav1d; HEIC through zune-heic / heic-rs; with
 [nasm](https://nasm.us) installed, the builds use libjpeg-turbo's faster SIMD code), crop / rotate / flip,
 resizing, the file-list thumbnails, White-Patch / Gray-Edge and the whole stage with its cache and previews
 (Pillow's, OpenCV's and NumPy's maths ported, multi-threaded), the encoders (PNG, WebP, JPEG, AVIF through
@@ -142,5 +141,4 @@ core/backend/          # Rust back end: fae-backend (every command), fae-aom (li
                        #   source), fae-jpegli (jpegli, JPEG's)
 core/backend/fae-app/  # Fae.exe: the Tauri shell (window, the fae protocol for the page, dialogs, drag-drop, Ctrl+V)
 build.bat              # dist\Fae\Fae.exe
-requirements.txt       # building (pillow-heif's libheif; the app needs no Python)
 ```

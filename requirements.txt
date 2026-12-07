@@ -1,3 +1,0 @@
-# Building Fae.exe (build.bat); the app itself needs no Python.
-# pillow-heif: its libheif goes next to Fae.exe (HEIC), copied by core/backend/fae-app/copy_heif.py
-pillow-heif

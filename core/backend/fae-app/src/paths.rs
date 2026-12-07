@@ -61,7 +61,7 @@ impl Options {
     }
 }
 
-/// Where the app keeps things: next to Fae.exe (settings, presets, encoders\, heif\, ui\). A build run
+/// Where the app keeps things: next to Fae.exe (settings, presets, encoders\, ui\). A build run
 /// from the repository (core\backend\target\release\Fae.exe) uses the repository's folder: its ui\,
 /// its settings.
 pub struct Dirs {
@@ -94,17 +94,6 @@ impl Dirs {
 
     pub fn encoders(&self) -> PathBuf {
         self.app.join("encoders")
-    }
-
-    /// libheif (+ libde265) for HEIC: FAE_HEIF_DIR or heif\ next to the app (build.bat copies the
-    /// libraries pillow-heif ships there).
-    pub fn heif(&self) -> Option<PathBuf> {
-        let has = |d: &Path| {
-            std::fs::read_dir(d).is_ok_and(|r| {
-                r.flatten().any(|e| e.file_name().to_string_lossy().to_lowercase().starts_with("libheif") || e.file_name().to_string_lossy().to_lowercase().starts_with("heif"))
-            })
-        };
-        [std::env::var_os("FAE_HEIF_DIR").map(PathBuf::from), Some(self.app.join("heif"))].into_iter().flatten().find(|d| has(d))
     }
 
     /// Ctrl+V: an image copied to the clipboard (no file of its own) is saved here as PNG, then opened
