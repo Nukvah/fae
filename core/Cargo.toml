@@ -6,7 +6,7 @@ resolver = "2"
 members = ["fastedit-core", "fastedit-wasm"]
 
 [workspace.package]
-version = "0.17.0"
+version = "0.7.0"   # the app version: the same in core/, core/gpu/ and core/backend/ (fae-backend's build checks)
 edition = "2021"
 
 [profile.release]

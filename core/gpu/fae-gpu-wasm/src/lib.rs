@@ -1,6 +1,6 @@
 //! WebAssembly build of the GPU core for the live preview: wgpu on the browser's WebGPU (WebView2
 //! is Chromium). Single-threaded (no atomics build): the GPU does the work, the page drives it.
-//! Used by ui/js/gpu-view.js (the preview) and ui/js/gpu-spike.js (the benchmark page):
+//! Used by ui/js/gpu-view.js (the preview):
 //!   const g = await create(canvas);  g.info() -> JSON
 //!   g.upload(px, w, h, bpp)                         the stage, RGBA (bpp 4) or RGB (3)
 //!   g.steps_begin(); g.step_curves(luts768); g.step_point(...); ...; g.step_sharp(...); g.steps_end()   the chain

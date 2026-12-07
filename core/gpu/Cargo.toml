@@ -7,7 +7,7 @@ resolver = "2"
 members = ["fae-gpu", "fae-gpu-wasm"]
 
 [workspace.package]
-version = "0.7.2"
+version = "0.7.0"   # the app version: the same in core/, core/gpu/ and core/backend/ (fae-backend's build checks)
 edition = "2021"
 
 [profile.release]

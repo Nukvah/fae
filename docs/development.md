@@ -119,7 +119,6 @@ and Process say so.
 
 ```
 core\gpu\build_gpu.bat             # WebAssembly in ui/gpu/
-Fae.exe --gpu-spike                 # WebGPU in the app window: limits, speed of the WebAssembly build
 Fae.exe --no-gpu                    # live preview and Process on the CPU core only
 Fae.exe --test-filters              # the kit's hidden test filters in the Filters list
 ```

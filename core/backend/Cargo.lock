@@ -1059,7 +1059,7 @@ dependencies = [
 
 [[package]]
 name = "fae-gpu"
-version = "0.17.0"
+version = "0.7.0"
 dependencies = [
  "futures-channel",
  "pollster",
@@ -1076,7 +1076,7 @@ dependencies = [
 
 [[package]]
 name = "fastedit-core"
-version = "0.17.0"
+version = "0.7.0"
 dependencies = [
  "libm",
  "rayon",

@@ -11,7 +11,7 @@ pub struct Options {
     pub debug: bool,
     /// --no-gpu / FAE_NO_GPU: the CPU core only (the preview and Process)
     pub no_gpu: bool,
-    /// --selftest / --gpu-spike: the check pages, with the normal window frame
+    /// --selftest: the check page, with the normal window frame
     pub selftest: bool,
     /// --native-frame: the normal Windows frame instead of the UI's own title bar
     pub native_frame: bool,
@@ -39,11 +39,7 @@ impl Options {
             coi: env("FASTEDIT_COI").as_deref() != Some("0"),
             page: String::new(),
         };
-        if has("--gpu-spike") {
-            // the GPU core's feasibility page
-            o.selftest = true;
-            o.page = "gpu-spike.html".into();
-        } else if o.selftest {
+        if o.selftest {
             o.page = "selftest.html".into(); // the cores / WASM / isolation checks
         } else {
             let mut q = vec![];
@@ -132,7 +128,6 @@ mod tests {
         assert!(!parse(&[], &[("FAE_NO_GPU", "")]).no_gpu);
         let o = parse(&["--selftest", "--no-gpu"], &[]);
         assert!(o.selftest && o.page == "selftest.html");
-        assert_eq!(parse(&["--gpu-spike"], &[]).page, "gpu-spike.html");
     }
 
     #[test]
