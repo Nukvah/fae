@@ -9,8 +9,8 @@ Back to the [roadmap](roadmap.md).
 |------|------|--------|
 | CW1 | Dead code: the local HTTP server, the shell's fallback decoder, the external-encoder plumbing (`encoders\` folder, process runner), the B0–B7 wave tags of the command table, `encoder_info` and the "Pillow" JPEG labels | done (PR 21) |
 | CW2 | Comments that point at the Python app (`core.py`, `engine.py`, `output.py`, "as Pillow …", wave numbers): keep the reason, drop the reference | done (PR 22) |
-| CW3 | Docs: the finished plans (`rust-backend-plan.md`, `gpu-core-plan.md`) to `docs/history/`, `roadmap.md` trimmed to what is open, Python / PyInstaller lines out of `.gitignore` | in progress |
-| CW4 | One app version for every crate (back end 0.7.0, GPU core 0.7.2, CPU core 0.17.0 today); the GPU spike page (`gpu-spike.html`, `--gpu-spike`) removed | open |
+| CW3 | Docs: the finished plans (`rust-backend-plan.md`, `gpu-core-plan.md`) to `docs/history/`, `roadmap.md` trimmed to what is open, Python / PyInstaller lines out of `.gitignore` | done (PR 23) |
+| CW4 | One app version for every crate (back end 0.7.0, GPU core 0.7.2, CPU core 0.17.0 before); the GPU spike page (`gpu-spike.html`, `--gpu-spike`) removed | in progress |
 | CW5 | Once every filter is a GPU kit filter: the CPU core (`fastedit-core`, its WebAssembly preview) shrunk or removed, and with it the Rust 1.100.0 pin (`core/rust-toolchain.toml`) | later |
 
 ## CW1: dead code
@@ -43,3 +43,10 @@ Back to the [roadmap](roadmap.md).
   (done) and the encoder paths setting (no external encoders) removed.
 - `filter-kit.md`: wave tags and a link to a file that no longer exists.
 - `.gitignore`: the Python and PyInstaller entries (`dist/` stays: build.bat's output).
+
+## CW4: one version, no spike page
+- `core/`, `core/gpu/` and `core/backend/` all carry the app version (0.7.0, what the splash shows). To bump,
+  change it in all three `Cargo.toml`s: `fae-backend`'s `build.rs` stops the build when one was left behind.
+  The GPU core's version in `gpu_info` is now the app's `CARGO_PKG_VERSION` (no more `FAE_GPU_VERSION`).
+- `ui/gpu-spike.html`, `ui/js/gpu-spike.js` and `--gpu-spike` removed: the WebGPU feasibility page from before
+  the GPU core; `--selftest` still shows the GPU core, its adapter and its check.

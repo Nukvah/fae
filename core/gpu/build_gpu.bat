@@ -3,7 +3,6 @@ rem Builds the GPU core (wgpu + WGSL): WebAssembly for the preview -> ui\gpu\
 rem Same Rust as the CPU core (core\rust-toolchain.toml). The live preview uses ui\gpu\ when every
 rem tool of the edit runs on the GPU (ui\js\gpu-view.js). Checks:
 rem   cargo test -p fae-gpu (in core\gpu)   the GPU core's own tests
-rem   Fae.exe --gpu-spike                 WebGPU in the app window, speed of the WebAssembly build
 setlocal
 cd /d "%~dp0"
 

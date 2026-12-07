@@ -374,7 +374,7 @@ impl Cores {
             return json!({"ok": false, "error": g.why.clone().unwrap_or_default()});
         }
         let i = g.info.as_ref().unwrap();
-        json!({"ok": true, "version": env!("FAE_GPU_VERSION"), "name": i.name, "backend": i.backend, "device_type": i.device_type,
+        json!({"ok": true, "version": env!("CARGO_PKG_VERSION"), "name": i.name, "backend": i.backend, "device_type": i.device_type,
                "driver": i.driver, "driver_info": i.driver_info, "max_texture_2d": i.max_texture_2d,
                "max_buffer": i.max_buffer, "max_storage_binding": i.max_storage_binding, "max_pixels": i.max_pixels()})
     }
