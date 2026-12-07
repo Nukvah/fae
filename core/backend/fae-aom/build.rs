@@ -3,7 +3,8 @@
 //!
 //! The source: `FAE_AOM_SRC` (an unpacked libaom tree), else the pinned release tarball, downloaded once by
 //! CMake itself (SHA-256 checked) into the build folder; `FAE_AOM_TARBALL` points at a local copy instead.
-//! Needs CMake and a C compiler; with the `asm` feature also nasm (on PATH).
+//! Needs CMake (`CMAKE` names it, else `cmake` on PATH), Perl (`PERL`, else found by CMake) and a C compiler;
+//! with the `asm` feature also nasm (on PATH). On Windows find_tools.bat sets CMAKE and PERL.
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -64,6 +65,11 @@ fn main() {
     let static_crt = env::var("CARGO_CFG_TARGET_FEATURE").unwrap_or_default().split(',').any(|f| f == "crt-static");
 
     let mut cfg = cmake::Config::new(&src);
+    // libaom generates sources with Perl: PERL names the one to use (find_tools.bat sets it on Windows)
+    println!("cargo:rerun-if-env-changed=PERL");
+    if let Ok(perl) = env::var("PERL") {
+        cfg.define("PERL_EXECUTABLE", perl);
+    }
     cfg.profile("Release") // also in debug builds of the app: a debug libaom is far too slow for the tests
         .define("BUILD_SHARED_LIBS", "OFF")
         .define("CONFIG_AV1_DECODER", "0")
