@@ -1,17 +1,16 @@
-//! Colour balance (wave B3), as fastedit/colour.py: Percentile White-Patch and Gray-Edge in linear sRGB,
+//! Colour balance: Percentile White-Patch and Gray-Edge in linear sRGB,
 //! then the soft highlight protection and back to sRGB.
 //!
 //! Both end in a per-channel gain on linear values, so the output of a pixel's channel depends only on
-//! its 8-bit input level: the result is three 256-entry tables. NumPy's float32 maths is followed step by
-//! step (the sRGB curves, `np.percentile`'s linear interpolation, the gains) so the tables come out as
-//! Python's; the percentiles are taken from level histograms (exact, no sort). Gray-Edge's gains come from
+//! its 8-bit input level: the result is three 256-entry tables. The maths is float32 step by step (the sRGB
+//! curves, `np.percentile`'s linear interpolation, the gains) so the tables are the same everywhere; the percentiles are taken from level histograms (exact, no sort). Gray-Edge's gains come from
 //! a Gaussian blur and Sobel gradients as OpenCV computes them (float32, reflect-101 borders, OpenCV's
 //! Gaussian kernel); the image's own pixels never go through the blur, only the three gains do.
 
 use crate::px::{Px, View};
 use rayon::prelude::*;
 
-/// colour.py `_srgb_to_linear` for every 8-bit level (float32 throughout, as NumPy).
+/// sRGB → linear for every 8-bit level (float32 throughout).
 pub fn srgb_to_linear_lut() -> [f32; 256] {
     let mut t = [0f32; 256];
     for (v, o) in t.iter_mut().enumerate() {
@@ -21,7 +20,7 @@ pub fn srgb_to_linear_lut() -> [f32; 256] {
     t
 }
 
-/// colour.py `_linear_to_srgb8` for one value.
+/// Linear → 8-bit sRGB for one value.
 fn linear_to_srgb8(lin: f32) -> u8 {
     let lin = lin.clamp(0.0, 1.0);
     let s = if lin <= 0.0031308f32 {
@@ -32,7 +31,7 @@ fn linear_to_srgb8(lin: f32) -> u8 {
     (s * 255.0f32 + 0.5f32).clamp(0.0, 255.0) as u8
 }
 
-/// `np.percentile(values, pct)` (method "linear", `pct` a Python number) of float32 values given as
+/// `np.percentile(values, pct)` (method "linear", `pct` a float64) of float32 values given as
 /// (value, count), sorted by value; `n` = the total count.
 fn percentile(sorted: &[(f32, u64)], n: u64, pct: f64) -> f32 {
     if n == 0 {
@@ -98,7 +97,7 @@ fn histograms(img: View) -> [[u64; 256]; 3] {
         )
 }
 
-/// colour.py `_finish_linear` after `lin * gains`: the highlight protection (the 99.9th percentile of
+/// After `lin * gains`: the highlight protection (the 99.9th percentile of
 /// every corrected value), back to sRGB, alpha re-attached. Returns the image mapped through the tables.
 fn finish(img: View, hist: &[[u64; 256]; 3], lin: &[f32; 256], gains: [f32; 3]) -> Px {
     let mut vals: Vec<(f32, u64)> = Vec::with_capacity(768);
@@ -135,7 +134,7 @@ fn finish(img: View, hist: &[[u64; 256]; 3], lin: &[f32; 256], gains: [f32; 3]) 
     out
 }
 
-/// colour.py `white_patch_enhance`: each channel's `percentile` (linear light) is brought to the
+/// White-Patch: each channel's `percentile` (linear light) is brought to the
 /// brightest one's, by `strength` (0..1).
 pub fn white_patch(img: View, percentile_: f64, strength: f64) -> Px {
     let strength = strength.clamp(0.0, 1.0);
@@ -262,7 +261,7 @@ fn edge_norm(ch: &[f32], w: usize, h: usize, p: i64) -> f64 {
         .sum()
 }
 
-/// colour.py `gray_edge_enhance`: the channels' mean edge strength (Minkowski norm `p`, after a
+/// Gray-Edge: the channels' mean edge strength (Minkowski norm `p`, after a
 /// Gaussian of `sigma`) is evened out, by `strength` (0..1).
 pub fn gray_edge(img: View, p: i64, sigma: f64, strength: f64) -> Px {
     let strength = strength.clamp(0.0, 1.0);
@@ -298,7 +297,7 @@ pub fn gray_edge(img: View, p: i64, sigma: f64, strength: f64) -> Px {
     finish(img, &hist, &lin, gains)
 }
 
-/// The stage's colour balance step (engine.py `Engine.stage`): White-Patch, then Gray-Edge.
+/// The stage's colour balance step: White-Patch, then Gray-Edge.
 pub fn apply(img: Px, p: &crate::fit::StageParams) -> Px {
     let mut out = img;
     if p.wp_on {
@@ -325,7 +324,7 @@ mod tests {
     }
 
     #[test]
-    fn percentile_as_numpy() {
+    fn percentile_linear() {
         // np.percentile([1, 2, 3, 4], 50) == 2.5; 99 of 0..100 -> 99.0
         let v: Vec<(f32, u64)> = vec![(1.0, 1), (2.0, 1), (3.0, 1), (4.0, 1)];
         assert_eq!(percentile(&v, 4, 50.0), 2.5);

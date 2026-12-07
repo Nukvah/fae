@@ -7,8 +7,8 @@ Back to the [roadmap](roadmap.md).
 
 | Wave | What | Status |
 |------|------|--------|
-| CW1 | Dead code: the local HTTP server, the shell's fallback decoder, the external-encoder plumbing (`encoders\` folder, process runner), the B0–B7 wave tags of the command table, `encoder_info` and the "Pillow" JPEG labels | in progress |
-| CW2 | Comments that point at the Python app (`core.py`, `engine.py`, `output.py`, "as Pillow …", wave numbers): keep the reason, drop the reference | open |
+| CW1 | Dead code: the local HTTP server, the shell's fallback decoder, the external-encoder plumbing (`encoders\` folder, process runner), the B0–B7 wave tags of the command table, `encoder_info` and the "Pillow" JPEG labels | done (PR 21) |
+| CW2 | Comments that point at the Python app (`core.py`, `engine.py`, `output.py`, "as Pillow …", wave numbers): keep the reason, drop the reference | in progress |
 | CW3 | Docs: the finished plans (`rust-backend-plan.md`, `gpu-core-plan.md`) to `docs/history/`, `roadmap.md` trimmed to what is open, Python / PyInstaller lines out of `.gitignore` | open |
 | CW4 | One app version for every crate (back end 0.7.0, GPU core 0.7.2, CPU core 0.17.0 today); the GPU spike page (`gpu-spike.html`, `--gpu-spike`) removed | open |
 | CW5 | Once every filter is a GPU kit filter: the CPU core (`fastedit-core`, its WebAssembly preview) shrunk or removed, and with it the Rust 1.100.0 pin (`core/rust-toolchain.toml`) | later |
@@ -24,3 +24,11 @@ Back to the [roadmap](roadmap.md).
 - `encoder_info`: jpegli and libaom are always built in, so the UI's checks and its "JPEG · Pillow",
   "JPEG (Pillow)", "cjpegli.exe missing" and "preview needs Pillow" texts could not show any more.
 - The `encoders\` folder (repository, `.gitignore`, `build.bat`, `paths.rs`).
+
+## CW2: comments
+- Doc comments that named the Python function a piece was ported from (`api.py`, `engine.py`, `core.py`,
+  `output.py`, `geometry.py`, `colour.py`, `edit.py`, `config.py`, `avif.py`, `jpeg.py`, …) now say what the
+  code does. The wave tags (B0–B7, G0–G7) are gone from comments.
+- Kept on purpose: where an algorithm is Pillow's, OpenCV's or NumPy's (resampling, `warpAffine`, the
+  percentiles, `np.clip` semantics), the name stays: it says which maths the code follows exactly.
+- UI comments that said "Python" for the back end now say the back end.

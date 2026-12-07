@@ -1,10 +1,10 @@
-//! The edit after the stage (wave B5), as fastedit/core.py did it: the GPU core (fae-gpu, linked as a
+//! The edit after the stage: the GPU core (fae-gpu, linked as a
 //! crate) when it has a device and the image fits, else the CPU core (fastedit-core); the same result
 //! within a level or two (approximately, not bit for bit).
 //!
 //! - The edit is the UI's JSON (`jobFor` in ui/js/process.js): `steps` = the chain in panel order (each a
 //!   dict with `t` = the tool and that tool's entries), or without it the flat edit in [`DEFAULT_ORDER`];
-//!   `sharp` = Sharpen, run last. [`parse`] turns it into the cores' steps (core.py `_step` / `_steps`).
+//!   `sharp` = Sharpen, run last. [`parse`] turns it into the cores' steps.
 //! - One GPU device for the back end, made on first use and shared by Process and the encoded compare
 //!   (a lock); after a device error it is not used again in this session (a lost device or a driver
 //!   problem would fail every image); a step it can't build (a filter this build lacks) only sends that
@@ -42,7 +42,7 @@ pub struct Sharpen {
 }
 
 impl Sharpen {
-    /// core.py `_gpu_steps`: Sharpen runs when Adaptive > 0 or Structure / Local Contrast / Focus ≠ 0.
+    /// Sharpen runs when Adaptive > 0 or Structure / Local Contrast / Focus ≠ 0.
     pub fn active(&self) -> bool {
         self.adaptive > 0.0 || self.structure != 0.0 || self.local_contrast != 0.0 || self.focus != 0.0
     }
@@ -55,7 +55,7 @@ pub struct Edit {
 }
 
 impl Edit {
-    /// core.py `fx_used`: the ids of the kit filters the edit uses, each once, in order.
+    /// The ids of the kit filters the edit uses, each once, in order.
     pub fn fx_used(&self) -> Vec<String> {
         let mut ids: Vec<String> = vec![];
         for s in &self.steps {
@@ -69,7 +69,7 @@ impl Edit {
     }
 }
 
-// ---- the edit's JSON → steps (core.py `_step`) ----------------------------------------------------
+// ---- the edit's JSON → steps ----------------------------------------------------
 
 fn get<'a>(o: &'a Value, k: &str) -> Option<&'a Value> {
     o.get(k).filter(|v| !v.is_null())
@@ -93,7 +93,7 @@ fn num_or0(o: &Value, k: &str) -> Result<f64, Error> {
     }
 }
 
-/// A float64 array (nested lists flattened, as NumPy's reshape takes them).
+/// A float64 array (nested lists flattened, row-major).
 fn floats(v: &Value, what: &str) -> Result<Vec<f64>, Error> {
     fn go(v: &Value, out: &mut Vec<f64>, what: &str) -> Result<(), Error> {
         match v {
@@ -215,7 +215,7 @@ fn step(e: &Value, kind: &str) -> Result<Option<Step>, Error> {
     }
 }
 
-/// core.py `_steps` + the Sharpen sliders: the edit (null = no edit) as the chain the cores run.
+/// The steps + the Sharpen sliders: the edit (null = no edit) as the chain the cores run.
 pub fn parse(edit: &Value) -> Result<Edit, Error> {
     let mut steps = vec![];
     match get(edit, "steps") {
@@ -272,7 +272,7 @@ pub fn render_cpu(rgb: &[u8], w: usize, edit: &Edit) -> Result<Vec<u8>, Error> {
 
 // ---- the GPU core -------------------------------------------------------------------------------
 
-/// The edit as the GPU core's steps (core.py `_gpu_steps`): the chain with the kit filters, then
+/// The edit as the GPU core's steps: the chain with the kit filters, then
 /// Sharpen at scale 1 (Process). Err: a step this build can't make (not a device problem).
 pub fn gpu_steps(edit: &Edit) -> Result<Vec<gpu::Step>, String> {
     let mut out = vec![];
@@ -366,7 +366,7 @@ impl Cores {
         Cores { gpu: Arc::new(Mutex::new(GpuState { dev: None, info: None, why })) }
     }
 
-    /// core.py `gpu_info`: {"ok": true, "version", "name", "backend", "max_pixels", …} or {"ok": false,
+    /// {"ok": true, "version", "name", "backend", "max_pixels", …} or {"ok": false,
     /// "error"} (turned off, no device, failed earlier). Makes the device when there is none yet.
     pub fn gpu_info(&self) -> Value {
         let mut g = lock(&self.gpu);
@@ -379,7 +379,7 @@ impl Cores {
                "max_buffer": i.max_buffer, "max_storage_binding": i.max_storage_binding, "max_pixels": i.max_pixels()})
     }
 
-    /// core.py `warm_gpu`: compile the GPU core's shaders in the background (app start), one pipeline at
+    /// Compile the GPU core's shaders in the background (app start), one pipeline at
     /// a time with the lock taken only for that one, so a render meanwhile waits for one compile at most.
     pub fn warm(&self) {
         let st = self.gpu.clone();
@@ -398,7 +398,7 @@ impl Cores {
         });
     }
 
-    /// core.py `gpu_release`: free the GPU memory of the last image (after a Process batch / a compare).
+    /// Free the GPU memory of the last image (after a Process batch / a compare).
     pub fn release(&self) {
         let mut g = lock(&self.gpu);
         if let Some(d) = g.dev.as_mut() {
@@ -411,7 +411,7 @@ impl Cores {
         }
     }
 
-    /// core.py `_gpu_render`: the edit on the GPU core, or None when it can't (then the CPU core
+    /// The edit on the GPU core, or None when it can't (then the CPU core
     /// renders): turned off, no device, the image too big for this GPU, a step it can't make, an error.
     fn render_gpu(&self, rgb: &[u8], w: usize, h: usize, edit: &Edit) -> Option<Vec<u8>> {
         let mut g = lock(&self.gpu);
@@ -447,7 +447,7 @@ impl Cores {
         }
     }
 
-    /// core.py `render`: the full edit as Process writes it (packed RGB in and out). `skipped` gets the
+    /// The full edit as Process writes it (packed RGB in and out). `skipped` gets the
     /// ids of the kit filters the CPU core left out.
     pub fn render(&self, rgb: &[u8], w: usize, h: usize, edit: &Edit, engine: Engine, skipped: &mut Vec<String>) -> Result<Vec<u8>, Error> {
         if rgb.len() != w * h * 3 {
@@ -466,7 +466,7 @@ impl Cores {
         render_cpu(rgb, w, edit)
     }
 
-    /// core.py `selftest` (the self-test page's "Python core" / "Process engine" lines): the CPU core runs
+    /// The self-test page's core lines: the CPU core runs
     /// a test edit; the GPU core runs the same, compared by the chain part of the tolerance rule.
     pub fn selftest(&self) -> Value {
         let (w, h) = (131usize, 257usize);

@@ -1,7 +1,7 @@
 //! Edit math shared by the back end (Process, lossy compare preview) and the
-//! WebAssembly live preview. Ported line by line from the old Python edit.py.
+//! WebAssembly live preview. Ported line by line from the first version of the edit maths.
 //!
-//! Numerics rules: f64 where edit.py uses float64, same operation order, no fast-math,
+//! Numerics rules: f64 where the original used float64, same operation order, no fast-math,
 //! rounding `floor(x + 0.5)`, truncation `as u8` after clamping, `libm` for pow. Speed may cost up
 //! to 1 level where it pays off (px32.rs: Mid/Detail's weight table); preview and Process share
 //! this code, so they stay identical to each other.

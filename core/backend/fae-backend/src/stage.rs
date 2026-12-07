@@ -1,6 +1,5 @@
-//! The stage (wave B3): what the editor works on, as engine.py `Engine` / `Entry` and api.py
-//! `load_stage` / `load_source` / `sample` did it. An opened file is kept decoded (the last 4), with its
-//! geometry result for the last geometry settings and the resized results for the last few resize
+//! The stage: what the editor works on (`load_stage` / `load_source` / `sample`). An opened file is kept
+//! decoded (the last 4), with its geometry result for the last geometry settings and the resized results for the last few resize
 //! settings; colour balance runs on top. The preview pixels (RGBA) are stored under a token the shell
 //! serves at `/preview/<token>` ([`Stage::preview`]); the last stage image (full resolution) stays for
 //! `sample`.
@@ -15,11 +14,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
-/// config.py PREVIEW_MAX: the long side of the live preview on the CPU core.
+/// The long side of the live preview on the CPU core.
 pub const PREVIEW_MAX: usize = 2560;
 const MAX_ENTRIES: usize = 4;
 const MAX_FITS: usize = 4;
-/// image + Mid / Detail base per load (engine.py)
+/// image + Mid / Detail base per load
 const MAX_PREVIEWS: usize = 8;
 
 /// A decoded image as the stage starts from it: upright RGB / RGBA + its ICC profile.
@@ -65,7 +64,7 @@ impl Entry {
     }
 }
 
-/// config.py StageParams.geom_key (as a string: only compared).
+/// The geometry's cache key (as a string: only compared).
 fn geom_key(p: &StageParams) -> String {
     format!(
         "{}|{:.4}|{}|{:.3}|{:.3}|{:.3}|{:.3}|{}",
@@ -80,7 +79,7 @@ fn geom_key(p: &StageParams) -> String {
     )
 }
 
-/// config.py StageParams.fit_key
+/// The resize's cache key
 fn fit_key(p: &StageParams) -> String {
     let f = if p.resize_on {
         format!("{}|{}|{}|{}|{}|{}|{}|{}", p.mode, p.mpix, p.prio, p.preset_ar, p.preset_res, p.cw, p.ch, p.cmode)
@@ -132,7 +131,7 @@ impl Default for Stage {
     }
 }
 
-/// api.py `_pv_size`: the preview's size. `full` (> 0: the GPU draws the preview) is the most pixels it
+/// The preview's size. `full` (> 0: the GPU draws the preview) is the most pixels it
 /// takes; else PREVIEW_MAX on the long side.
 pub fn pv_size(w: usize, h: usize, full: f64) -> (usize, usize) {
     let s = if full > 0.0 {
@@ -147,7 +146,7 @@ pub fn pv_size(w: usize, h: usize, full: f64) -> (usize, usize) {
     }
 }
 
-/// api.py `_preview_rgba`: RGB resized at `size` (alpha dropped first, as convert("RGB")), the alpha
+/// RGB resized at `size` (alpha dropped first, as convert("RGB")), the alpha
 /// resized on its own (255 without one).
 pub fn preview_rgba(img: View, size: (usize, usize), f: Filter) -> Vec<u8> {
     let (pw, ph) = size;
@@ -246,7 +245,7 @@ impl Stage {
         Ok(r)
     }
 
-    /// engine.py `Engine.stage`: the image the edit starts from (decode → geometry → resize → colour
+    /// The image the edit starts from (decode → geometry → resize → colour
     /// balance), and the entry's source.
     pub fn stage(&self, path: &Path, p: &StageParams, decode: &dyn Fn(&Path) -> Result<Source, Error>) -> Result<(Px, Source, (usize, usize)), Error> {
         let mut st = self.state.lock().unwrap();
@@ -259,7 +258,7 @@ impl Stage {
         Ok((out, src, geo))
     }
 
-    /// api.py `load_stage(path, params, req_id, full)`.
+    /// `load_stage(path, params, req_id, full)`.
     pub fn load_stage(&self, args: &[Value], decode: &dyn Fn(&Path) -> Result<Source, Error>) -> Result<Value, Error> {
         let path = PathBuf::from(args.first().and_then(Value::as_str).unwrap_or_default());
         let p = StageParams::from_json(args.get(1).unwrap_or(&Value::Null));
@@ -292,7 +291,7 @@ impl Stage {
         }))
     }
 
-    /// api.py `load_source(path)`: the upright, uncropped source for crop mode (downscaled for display).
+    /// `load_source(path)`: the upright, uncropped source for crop mode (downscaled for display).
     pub fn load_source(&self, args: &[Value], decode: &dyn Fn(&Path) -> Result<Source, Error>) -> Result<Value, Error> {
         let path = PathBuf::from(args.first().and_then(Value::as_str).unwrap_or_default());
         let src = {
@@ -314,7 +313,7 @@ impl Stage {
         Ok(json!({"ok": true, "token": token, "W": ww, "H": hh, "pw": pw, "ph": ph, "alpha": src.img.alpha()}))
     }
 
-    /// api.py `sample(nx, ny)`: the 3 × 3 median of the full-resolution stage image (for point
+    /// `sample(nx, ny)`: the 3 × 3 median of the full-resolution stage image (for point
     /// correction); null before a stage was loaded.
     pub fn sample(&self, args: &[Value]) -> Value {
         let nx = args.first().and_then(Value::as_f64).unwrap_or(0.0);

@@ -1,8 +1,8 @@
 'use strict';
-/* Stage loading from Python. */
+/* Stage loading (the back end's load_stage). */
 
 /* ======================================================================
-   Stage loading (Python)
+   Stage loading
    ====================================================================== */
 let stageTimer = null;
 function requestStage(immediate) {

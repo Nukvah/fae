@@ -1,4 +1,4 @@
-//! Sharpen on the GPU (G4): the same parts, constants and order as the CPU core's sharp.rs, run after
+//! Sharpen on the GPU: the same parts, constants and order as the CPU core's sharp.rs, run after
 //! every other step on the finished 8-bit pixels: Adaptive Sharpening (with Balance), Structure,
 //! Local Contrast, Focus. Each active part is a step of its own (`Step::sharp` returns them in that
 //! order), so moving a slider only rewrites its parameters; a new shape (kernel length, shrink

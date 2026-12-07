@@ -1,5 +1,5 @@
 /* Self-test page (selftest.html): cross-origin isolation, WASM features, the WASM build of the
-   Rust core and the Python extension. Each check adds one row; the text report can be copied. */
+   Rust cores. Each check adds one row; the text report can be copied. */
 
 const rows = document.getElementById('rows'), report = document.getElementById('report');
 const lines = [];
@@ -213,7 +213,7 @@ async function main() {
     if (!Bridge.available()) setTimeout(() => resolve(['warn', 'no back end (page opened outside the app?)']), 5000);
   }));
 
-  // Process on the GPU core (gpu-core plan G5): which device, and the same edit as the CPU core
+  // Process on the GPU core: which device, and the same edit as the CPU core
   await check('Process engine', async () => {
     const G = coreInfo && coreInfo.gpu;
     if (!G) return ['warn', 'no answer from the back end'];

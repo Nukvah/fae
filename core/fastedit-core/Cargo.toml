@@ -5,7 +5,7 @@ edition.workspace = true
 
 [features]
 default = []
-# multithreading over row bands (Python extension; WASM gets it in phase 4)
+# multithreading over row bands
 parallel = ["dep:rayon"]
 
 [dependencies]

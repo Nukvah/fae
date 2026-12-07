@@ -5,13 +5,13 @@ edition.workspace = true
 
 [features]
 # libaom's assembly (needs nasm; AVIF encodes several times faster, the same kind of output). rav1d stays
-# without its assembly: it doesn't link into the Python extension (not position-independent). jpegli needs
+# without its assembly (not position-independent). jpegli needs
 # nothing: its SIMD code is C++ (Highway), always built.
 simd = ["aom/asm"]
 
 [dependencies]
 # preserve_order: settings / presets keep their key order when written back; float_roundtrip: numbers parsed
-# exactly as Python wrote them (the default parser can be one unit in the last place off: edit tables)
+# exactly as written (the default parser can be one unit in the last place off: edit tables)
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 # JPEG: jpegli encodes and decodes (fae-jpegli: built from source with the C++ compiler, CMake downloads it)
 jpegli = { package = "fae-jpegli", path = "../fae-jpegli" }
@@ -23,21 +23,19 @@ image = { version = "0.25", default-features = false, features = ["tiff", "bmp",
 tiff = "0.11"
 jxl-oxide = "0.12"
 kamadak-exif = "0.6"
-# geometry / resampling (B2): rows in parallel
+# geometry / resampling: rows in parallel
 rayon = "1"
-# HEIC: libheif loaded at run time (heif.rs)
 # HEIC / HEIF (heif.rs): zune-heic, heic-rs for the 10-bit files zune-heic refuses; both pure Rust
 zune-heic = "0.5.1"
 heic-rs = "0.1.5"
-# encoders (B4, encode.rs): libwebp 1.6 (the version Pillow's wheels ship: the same WebP bytes), built by cc;
-# zlib-rs for PNG (zlib-ng's algorithms, as Pillow's wheels; pure Rust)
+# encoders (encode.rs): libwebp 1.6, built by cc; zlib-rs for PNG (zlib-ng's algorithms; pure Rust)
 libwebp-sys = "0.14.4"
 libz-rs-sys = "0.6"
 # AVIF: libaom encodes (fae-aom: built from source with CMake, its assembly with the simd feature), rav1d
 # (dav1d in Rust) decodes
 aom = { package = "fae-aom", path = "../fae-aom" }
 rav1d = { version = "1.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
-# the edit (B5, render.rs): the CPU core and the GPU core of core/ linked as crates (their own workspaces
+# the edit (render.rs): the CPU core and the GPU core of core/ linked as crates (their own workspaces
 # keep their Cargo.locks; the CPU core's WASM build is untouched); pollster waits for the GPU device
 fe = { package = "fastedit-core", path = "../../fastedit-core", features = ["parallel"] }
 gpu = { package = "fae-gpu", path = "../../gpu/fae-gpu" }

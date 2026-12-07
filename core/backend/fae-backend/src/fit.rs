@@ -1,7 +1,5 @@
-//! The stage parameters and the resize step (wave B2), as fastedit/config.py `StageParams` and
-//! fastedit/geometry.py (`mpix_size`, `preset_size`, `fit_target`, `fit_scale`, `fit_image`,
-//! `resize_cover_crop`): Pillow's Lanczos (resample.rs), Python's float and rounding rules, so sizes and
-//! pixels are identical.
+//! The stage parameters and the resize step: Pillow's Lanczos (resample.rs), rounding half to even, so sizes and
+//! pixels are the same on every machine.
 
 use crate::px::{Px, View};
 use crate::resample::{self, Filter};
@@ -10,8 +8,8 @@ use serde_json::Value;
 pub const TARGET_W: usize = 1280;
 pub const TARGET_H: usize = 720;
 
-/// What changes the image handed to the live preview (config.py StageParams; the same names and
-/// defaults). Colour balance fields are read here too; their step arrives in B3.
+/// What changes the image handed to the live preview (the UI's names and defaults). Colour balance fields
+/// are read here too (colour.rs runs that step).
 #[derive(Clone, Debug, PartialEq)]
 pub struct StageParams {
     pub resize_on: bool,
@@ -132,17 +130,17 @@ impl StageParams {
     }
 }
 
-/// Python's round() to an integer (half to even).
+/// Rounded to an integer, half to even.
 pub fn pyround(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
-/// Python's round(x, 6): the nearest double to the correctly rounded 6-decimal value.
+/// x rounded to 6 decimals: the nearest double to the correctly rounded 6-decimal value.
 fn round6(x: f64) -> f64 {
     format!("{x:.6}").parse().unwrap_or(x)
 }
 
-/// geometry.py mpix_size: the size closest to `mpix` megapixels, by the priority's error order.
+/// The size closest to `mpix` megapixels, by the priority's error order.
 pub fn mpix_size(w: usize, h: usize, mpix: f64, priority: &str) -> (usize, usize) {
     let target = mpix * 1_000_000.0;
     let scale = (target / (w * h) as f64).sqrt();
@@ -169,7 +167,7 @@ pub fn mpix_size(w: usize, h: usize, mpix: f64, priority: &str) -> (usize, usize
     }
 }
 
-/// geometry.py preset_size: "16:9", 1080 → (1920, 1080); the p-number is the short side, the long side
+/// "16:9", 1080 → (1920, 1080); the p-number is the short side, the long side
 /// rounded to even.
 pub fn preset_size(ar: &str, res: i64) -> (usize, usize) {
     let parts: Vec<&str> = ar.split(':').collect();
@@ -190,7 +188,7 @@ pub fn preset_size(ar: &str, res: i64) -> (usize, usize) {
     }
 }
 
-/// geometry.py fit_target: (w, h, stretch?) for preset / custom modes; None for Mpix or resize off.
+/// (w, h, stretch?) for preset / custom modes; None for Mpix or resize off.
 pub fn fit_target(p: &StageParams) -> Option<(usize, usize, bool)> {
     if !p.resize_on || p.mode == "Mpix" {
         return None;
@@ -207,7 +205,7 @@ pub fn fit_target(p: &StageParams) -> Option<(usize, usize, bool)> {
     Some((w, h, false))
 }
 
-/// geometry.py fit_scale: the largest per-axis factor the resize applies (> 1: upscaling).
+/// The largest per-axis factor the resize applies (> 1: upscaling).
 pub fn fit_scale(w: usize, h: usize, p: &StageParams) -> f64 {
     if !p.resize_on {
         return 1.0;
@@ -221,7 +219,7 @@ pub fn fit_scale(w: usize, h: usize, p: &StageParams) -> f64 {
     (tw as f64 / w as f64).max(th as f64 / h as f64)
 }
 
-/// geometry.py resize_cover_crop: scale to cover tw × th (Lanczos), then crop the middle.
+/// Scale to cover tw × th (Lanczos), then crop the middle.
 pub fn resize_cover_crop(img: View, tw: usize, th: usize) -> Px {
     let (w, h) = (img.w as f64, img.h as f64);
     let scale = (tw as f64 / w).max(th as f64 / h);
@@ -239,7 +237,7 @@ pub fn resize_cover_crop(img: View, tw: usize, th: usize) -> Px {
     resample::crop(src, left, top, left + tw as i64, top + th as i64)
 }
 
-/// geometry.py fit_image: the resize step (after the geometry).
+/// The resize step (after the geometry).
 pub fn fit_image(img: View, p: &StageParams) -> Px {
     if !p.resize_on {
         return img.to_px();

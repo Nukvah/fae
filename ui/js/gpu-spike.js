@@ -1,4 +1,4 @@
-/* GPU spike page (gpu-spike.html, wave G0 of claude/gpu-core-plan.md): is WebGPU there in this
+/* GPU spike page (gpu-spike.html): is WebGPU there in this
    window, which limits does the adapter give, does the WebAssembly build of the GPU core (ui/gpu/)
    compute Curves exactly, and how fast are upload / pass / draw / read back at 24 and 50 MP.
    URL parameters: ?big=0 skips the 24 / 50 MP sizes (software GPUs in tests). */

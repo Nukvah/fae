@@ -1,4 +1,4 @@
-//! Geometry (wave B2), as fastedit/geometry.py `apply_geometry`: flip → rotate (90° steps + fine
+//! Geometry: flip → rotate (90° steps + fine
 //! angle) → crop (matches ui/js/crop.js; positive angles turn clockwise on screen).
 //! - flips, quarter turns and whole-pixel crops: Pillow's transpose / crop (exact);
 //! - a fine angle: OpenCV's `warpAffine(INTER_LANCZOS4 | WARP_INVERSE_MAP)` re-implemented with the same
@@ -291,7 +291,7 @@ fn warp_u8_c<const C: usize>(src: View, m: &[f64; 6], ow: usize, oh: usize) -> P
 }
 
 /// RGBA: premultiplied float Lanczos-4 with a transparent (0) border, then straight alpha again, as
-/// geometry.py did with NumPy (float32 maths; the sums in OpenCV's order, so the same results).
+/// float32 maths (the sums in OpenCV's order, so the same results).
 fn warp_rgba(src: View, m: &[f64; 6], ow: usize, oh: usize) -> Px {
     let t = tables();
     let (sw, sh) = (src.w as i32, src.h as i32);
@@ -343,7 +343,7 @@ fn warp_rgba(src: View, m: &[f64; 6], ow: usize, oh: usize) -> Px {
                     }
                 }
             }
-            // back to straight alpha (np.clip / np.where / np.round as in geometry.py)
+            // back to straight alpha (clipped, alpha 0 kept, rounded half to even)
             let oa = v[3].clamp(0.0, 255.0);
             for k in 0..3 {
                 let rgb = if oa > 0.0 { v[k] / (oa / 255.0f32).max(1e-6) } else { 0.0 };

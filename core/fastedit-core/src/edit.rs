@@ -1,6 +1,6 @@
-//! The per-pixel edit chain of `apply_edit` in fastedit/edit.py, fused into one loop.
+//! The per-pixel edit chain, fused into one loop.
 //!
-//! Stage order (same as edit.py): point correction -> Temp / Tint -> Contrast / Pivot ->
+//! Stage order: point correction -> Temp / Tint -> Contrast / Pivot ->
 //! Shadows, Highlights -> Color Boost -> Saturation -> Filter Saturation / Warmth -> Film ->
 //! per-channel LUTs. Every stage ends like NumPy's `np.clip(x, 0, 255).astype(np.uint8)`:
 //! clamp, then truncate. Expressions keep NumPy's evaluation order (left to right), because
@@ -8,7 +8,7 @@
 //!
 //! Perceptual Saturation (`bw.ps`, ps.rs) and Super Contrast (`sc`, sc.rs) need whole-image
 //! statistics, so `apply` runs extra passes for them. Mid/Detail comes first (apply_mid_detail in
-//! edit.py); its smoothed luma (guided filter) is computed outside and passed in.
+//! its smoothed luma (guided filter) is computed outside and passed in.
 
 /// A tone table on luma (Shadows / Highlights), indexed by `floor(y * 16 + 0.5)`, 4096 entries.
 pub struct Tone<'a> {
@@ -26,7 +26,7 @@ pub struct Bw<'a> {
     pub ps: Option<(f64, &'a [f64])>,
 }
 
-/// Super Contrast (sc_finish in edit.py).
+/// Super Contrast (sc_finish).
 pub struct Sc<'a> {
     pub cast: f64,
     pub cc: f64,
@@ -49,7 +49,7 @@ pub struct Film<'a> {
 }
 
 pub struct Edit<'a> {
-    /// Mid/Detail: amount (-1..1) and the smoothed luma, one f32 per pixel (md_base in edit.py)
+    /// Mid/Detail: amount (-1..1) and the smoothed luma, one f32 per pixel (md.rs)
     pub md: Option<(f64, &'a [f32])>,
     pub point: bool,
     pub k: f64,
@@ -129,7 +129,7 @@ pub const MD_GAMMA: f64 = 0.662;
 /// patches by one level depending on the noise's sign (and differently on the GPU).
 pub const MD_DEAD: f64 = 1.0 / 256.0;
 
-/// Mid/Detail for one pixel (apply_mid_detail in edit.py): detail = luma - smoothed luma,
+/// Mid/Detail for one pixel: detail = luma - smoothed luma,
 /// added to all channels, faded out in the shadows. libm's pow, the same in every build.
 #[inline(always)]
 pub fn md_px(px: [u8; 3], amount: f64, base: f32) -> [u8; 3] {
@@ -141,7 +141,7 @@ pub fn md_px(px: [u8; 3], amount: f64, base: f32) -> [u8; 3] {
     [u8c(f[0] + d), u8c(f[1] + d), u8c(f[2] + d)]
 }
 
-/// rgb_luma01 in edit.py: luma 0..1 in float32 arithmetic (NumPy keeps float32 there)
+/// Luma 0..1 in float32 arithmetic
 pub fn luma01(rgb: &[u8]) -> Vec<f32> {
     rgb.chunks_exact(3)
         .map(|p| (0.2126f32 * p[0] as f32 + 0.7152f32 * p[1] as f32 + 0.0722f32 * p[2] as f32) / 255.0f32)

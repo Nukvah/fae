@@ -1,4 +1,4 @@
-//! The command line and the app's folders (the pywebview shell's app.py main and config.py until B7).
+//! The command line and the app's folders.
 
 use std::path::{Path, PathBuf};
 
@@ -40,7 +40,7 @@ impl Options {
             page: String::new(),
         };
         if has("--gpu-spike") {
-            // the GPU core's feasibility page (gpu-core-plan, G0)
+            // the GPU core's feasibility page
             o.selftest = true;
             o.page = "gpu-spike.html".into();
         } else if o.selftest {

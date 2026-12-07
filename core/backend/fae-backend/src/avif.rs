@@ -1,5 +1,5 @@
-//! AVIF output (B4; avif.py): RGB → full-range BT.709 YUV, encoded by libaom (crate fae-aom), the AV1 OBU
-//! stream → a still-image AVIF file (own muxer, byte-exact against avif.py's), with an alpha item for RGBA.
+//! AVIF output: RGB → full-range BT.709 YUV, encoded by libaom (crate fae-aom), the AV1 OBU
+//! stream → a still-image AVIF file (own muxer), with an alpha item for RGBA.
 
 use crate::{Error, ErrorKind};
 
@@ -7,7 +7,7 @@ fn bad(msg: impl Into<String>) -> Error {
     Error::new(ErrorKind::Failed, msg)
 }
 
-/// MSB-first bit reader over a byte slice (avif.py `_Bits`).
+/// MSB-first bit reader over a byte slice.
 struct Bits<'a> {
     d: &'a [u8],
     p: usize,
@@ -83,7 +83,7 @@ pub struct SeqHeader {
     pub depth: u8,
 }
 
-/// The fields of a sequence header OBU that av1C and pixi need (avif.py `parse_seq_header`).
+/// The fields of a sequence header OBU that av1C and pixi need.
 pub fn parse_seq_header(obu: &[u8]) -> Result<SeqHeader, Error> {
     let h = *obu.first().ok_or_else(|| bad("empty OBU"))?;
     let p = 1 + ((h >> 2) & 1) as usize;
@@ -216,7 +216,7 @@ fn fbx(typ: &[u8; 4], ver: u8, flags: u32, payload: &[u8]) -> Vec<u8> {
     bx(typ, &p)
 }
 
-/// Wrap a single-frame AV1 OBU stream into a still-image AVIF file (avif.py `mux_avif`, byte for byte).
+/// Wrap a single-frame AV1 OBU stream into a still-image AVIF file.
 /// `nclx` = (colour primaries, transfer, matrix, full range).
 pub fn mux(obu_stream: &[u8], width: u32, height: u32, icc: Option<&[u8]>, nclx: (u16, u16, u16, u8)) -> Result<Vec<u8>, Error> {
     let obus = split_obus(obu_stream)?;
@@ -280,7 +280,7 @@ pub fn mux(obu_stream: &[u8], width: u32, height: u32, icc: Option<&[u8]>, nclx:
     Ok([ftyp, meta, bx(b"mdat", &item)].concat())
 }
 
-/// IVF container → the first frame's OBUs (a raw OBU stream passes through) (avif.py `ivf_payload`).
+/// IVF container → the first frame's OBUs (a raw OBU stream passes through).
 pub fn ivf_payload(data: &[u8]) -> Result<&[u8], Error> {
     if !data.starts_with(b"DKIF") {
         return Ok(data);
@@ -292,13 +292,13 @@ pub fn ivf_payload(data: &[u8]) -> Result<&[u8], Error> {
 }
 
 /// 8-bit RGB (3 or 4 channels: alpha ignored) → planar 10-bit little-endian Y, Cb, Cr, full range,
-/// BT.709 matrix: avif.py `rgb_to_yuv444p10`, with NumPy's float32 arithmetic step by step (same values).
+/// BT.709 matrix, in float32 arithmetic step by step.
 pub fn rgb_to_yuv444p10(px: &[u8], c: usize) -> Vec<u8> {
     let n = px.len() / c;
     let mut out = vec![0u8; n * 6];
     let (yp, rest) = out.split_at_mut(n * 2);
     let (up, vp) = rest.split_at_mut(n * 2);
-    // Python floats become float32 as NumPy casts them (f64 → f32), not as f32 literals would
+    // the constants are float64 values cast to f32 (f64 → f32), not f32 literals
     let k = (1.0f64 / 255.0) as f32;
     let (kr, kg, kb, dcb, dcr) = (0.2126f64 as f32, 0.7152f64 as f32, 0.0722f64 as f32, 1.8556f64 as f32, 1.5748f64 as f32);
     let q = |v: f32| -> [u8; 2] { (v.round_ties_even().clamp(0.0, 1023.0) as u16).to_le_bytes() };

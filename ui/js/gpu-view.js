@@ -1,5 +1,5 @@
 'use strict';
-/* GPU preview (GPU core plan, waves G1-G6): the GPU core (ui/gpu/, WebGPU) renders the edit on the
+/* GPU preview: the GPU core (ui/gpu/, WebGPU) renders the edit on the
    full-resolution stage (stage.js asks for it at GV.maxPixels()), and a WebGPU canvas over the
    viewport shows it at exactly the screen's pixels (Lanczos-3; nearest from 2 screen px per image
    px, like the pixel view) on every edit, pan and zoom. The original | edited split and the before
@@ -26,7 +26,7 @@ const GV = (() => {
 
   /* the edit as GPU steps ({t, args} for g.step_<t>(...args), in chain order), or null when a step
      needs something the GPU doesn't run yet (blockers says which). The same reading of E as
-     wasm-params.js / fastedit/core.py _steps: a missing / null table means the step is off. */
+     wasm-params.js: a missing / null table means the step is off. */
   const f64s = new WeakMap();
   const f64 = a => {
     if (a == null) return undefined;

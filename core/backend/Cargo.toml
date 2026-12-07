@@ -1,8 +1,7 @@
-# The Rust back end (docs/rust-backend-plan.md): the work of the Python back end moved here wave by wave,
-# behind one command table, so the app shell (Tauri: fae-app) stays thin.
+# The Rust back end: every command of the UI behind one command table, so the app shell (Tauri: fae-app) stays thin.
 # Its own workspace, like the GPU core's: the CPU core's Cargo.lock and pinned WASM build stay untouched.
-#   fae-backend     : the library (every command; no Python in it)
-#   fae-app         : the app, Fae.exe: the Tauri shell (B7; build.bat). Not a default member: `cargo test`
+#   fae-backend     : the library (every command)
+#   fae-app         : the app, Fae.exe: the Tauri shell (build.bat). Not a default member: `cargo test`
 #                     doesn't need Tauri (cargo build -p fae-app does).
 [workspace]
 resolver = "2"

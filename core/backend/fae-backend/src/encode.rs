@@ -1,5 +1,5 @@
-//! Encoders and saving (B4; output.py, jpeg.py, avif.py): PNG and WebP as Pillow writes them, JPEG through
-//! jpegli (built in: fae-jpegli), AVIF through libaom + the muxer (avif.rs). The UI's encoder options are normalised exactly as the Python did, and come back as the
+//! Encoders and saving: PNG and WebP written as Pillow writes them, JPEG through
+//! jpegli (built in: fae-jpegli), AVIF through libaom + the muxer (avif.rs). The UI's encoder options are normalised (clamped, defaults filled in) and come back as the
 //! "settings used" of the encoded compare.
 
 use crate::avif;
@@ -25,10 +25,10 @@ fn io_err(p: &Path, e: std::io::Error) -> Error {
 }
 
 // ---------------------------------------------------------------------------------------------------
-// The UI's options, normalised as the Python did (float(), round() half to even, min / max with NaN)
+// The UI's options, normalised: numbers read leniently, rounded half to even, clamped (NaN: the default)
 // ---------------------------------------------------------------------------------------------------
 
-/// Python's float(v): numbers, booleans, numeric strings; None for anything else (TypeError / ValueError).
+/// A number from `v`: numbers, booleans, numeric strings; None for anything else.
 fn py_float(v: &Value) -> Option<f64> {
     match v {
         Value::Number(n) => n.as_f64(),
@@ -38,7 +38,7 @@ fn py_float(v: &Value) -> Option<f64> {
     }
 }
 
-/// Python's max(lo, v) / min(hi, v): the first argument wins unless the second compares greater / less.
+/// max(lo, v) / min(hi, v) where NaN never compares: the first argument wins unless the second is greater / less.
 fn py_clamp(v: f64, lo: f64, hi: f64) -> f64 {
     let v = if v > lo { v } else { lo };
     if v < hi {
@@ -48,7 +48,7 @@ fn py_clamp(v: f64, lo: f64, hi: f64) -> f64 {
     }
 }
 
-/// avif.py `_clampi`: int(min(hi, max(lo, round(float(v))))), the default when v isn't a number.
+/// v rounded (half to even) and clamped to lo..hi; the default when v isn't a number.
 fn clampi(v: Option<&Value>, lo: i64, hi: i64, default: i64) -> Result<i64, Error> {
     let Some(f) = v.and_then(py_float) else { return Ok(default) };
     if f.is_nan() {
@@ -60,7 +60,7 @@ fn clampi(v: Option<&Value>, lo: i64, hi: i64, default: i64) -> Result<i64, Erro
     Ok(py_clamp(f.round_ties_even(), lo as f64, hi as f64) as i64)
 }
 
-/// Python's round(x, 3) (correctly rounded, ties to even on the exact value).
+/// x rounded to 3 decimals (correctly rounded, ties to even on the exact value).
 fn round3(x: f64) -> f64 {
     format!("{x:.3}").parse().unwrap_or(x)
 }
@@ -87,7 +87,7 @@ pub struct JpegOpts {
 }
 
 impl JpegOpts {
-    /// jpeg.py `jpeg_opts`: {"mode": "q" | "d", "q": 1..100, "d": 0..25}; a bare value is the quality.
+    /// {"mode": "q" | "d", "q": 1..100, "d": 0..25}; a bare value is the quality.
     pub fn from(o: Option<&Value>) -> Result<JpegOpts, Error> {
         let o = match o {
             Some(Value::Object(m)) => m.clone(),
@@ -120,7 +120,7 @@ pub struct WebpOpts {
 }
 
 impl WebpOpts {
-    /// output.py `webp_opts`: lossless unless "lossless" is false; quality 0..100.
+    /// Lossless unless "lossless" is false; quality 0..100.
     pub fn from(o: Option<&Value>) -> Result<WebpOpts, Error> {
         let o = obj(o);
         Ok(WebpOpts { lossless: o.get("lossless") != Some(&Value::Bool(false)), q: clampi(o.get("q"), 0, 100, WEBP_Q_DEFAULT)? })
@@ -188,7 +188,7 @@ impl AvifOpts {
     }
 }
 
-/// output.py `norm_fmt`: one of FORMATS, WEBP for anything else.
+/// One of FORMATS, WEBP for anything else.
 pub fn norm_fmt(fmt: &str) -> &'static str {
     let f = fmt.to_uppercase();
     FORMATS.iter().find(|x| **x == f).copied().unwrap_or("WEBP")
@@ -207,7 +207,7 @@ fn sub<'a>(opts: &'a Value, key: &str) -> Option<&'a Value> {
     opts.as_object().and_then(|m| m.get(key))
 }
 
-/// output.py `is_lossy`: JPEG, AVIF, and WebP when not lossless.
+/// JPEG, AVIF, and WebP when not lossless.
 pub fn is_lossy(fmt: &str, opts: &Value) -> Result<bool, Error> {
     Ok(match norm_fmt(fmt) {
         "JPEG" | "AVIF" => true,
@@ -491,7 +491,7 @@ pub fn encode_webp(img: View, lossless: bool, quality: f32, method: i32, exact: 
 // JPEG: jpegli, built in (fae-jpegli)
 // ---------------------------------------------------------------------------------------------------
 
-/// jpeg.py `flatten_rgb`: transparent images onto white (Pillow's paste with the alpha as mask).
+/// Transparent images onto white (Pillow's paste with the alpha as mask).
 pub fn flatten_rgb(img: View) -> Vec<u8> {
     if img.c == 3 {
         return img.data.to_vec();
@@ -507,7 +507,7 @@ pub fn flatten_rgb(img: View) -> Vec<u8> {
     v
 }
 
-/// jpeg.py `encode_jpeg`, built in: jpegli as cjpegli encodes (its defaults: 4:4:4, adaptive quantization,
+/// JPEG through jpegli, as cjpegli encodes (its defaults: 4:4:4, adaptive quantization,
 /// progressive level 2, optimized Huffman codes) at the quality or the distance; the ICC profile kept.
 pub fn encode_jpeg(img: View, o: &JpegOpts, icc: Option<&[u8]>, run: &Runner, req: Option<i64>) -> Result<(Vec<u8>, &'static str), Error> {
     let rgb = flatten_rgb(img);
@@ -529,7 +529,7 @@ pub struct Encoded {
     pub used: Value,
 }
 
-/// output.py `encode_lossy`: JPEG / AVIF / lossy WebP. AVIF through libaom (alpha kept).
+/// JPEG / AVIF / lossy WebP. AVIF through libaom (alpha kept).
 pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, run: &Runner, req: Option<i64>) -> Result<Encoded, Error> {
     match norm_fmt(fmt) {
         "JPEG" => {
@@ -551,7 +551,7 @@ pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, run:
     }
 }
 
-/// output.py `_out_path`: `<source without extension>_<w>x<h><ext>`, `_1`, `_2`… when taken.
+/// The output path: `<source without extension>_<w>x<h><ext>`, `_1`, `_2`… when taken.
 pub fn out_path(src: &str, w: usize, h: usize, ext: &str) -> PathBuf {
     let base = splitext(src).0;
     let mut p = PathBuf::from(format!("{base}_{w}x{h}{ext}"));
@@ -563,7 +563,7 @@ pub fn out_path(src: &str, w: usize, h: usize, ext: &str) -> PathBuf {
     p
 }
 
-/// Python's os.path.splitext: the extension is from the last dot of the file name (not a leading one).
+/// The extension is from the last dot of the file name (not a leading one).
 fn splitext(p: &str) -> (&str, &str) {
     let seps: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
     let name_start = p.rfind(seps).map_or(0, |i| i + 1);
@@ -575,7 +575,7 @@ fn splitext(p: &str) -> (&str, &str) {
     }
 }
 
-/// output.py `save_image`: encode and write next to the source; the path written.
+/// Encode and write next to the source; the path written.
 pub fn save(img: View, src: &str, fmt: &str, icc: Option<&[u8]>, opts: &Value, run: &Runner) -> Result<PathBuf, Error> {
     let fmt = norm_fmt(fmt);
     let data = if is_lossy(fmt, opts)? {

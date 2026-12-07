@@ -1,4 +1,4 @@
-//! File-list thumbnails (wave B2), as fastedit/engine.py `_make_thumb` did with Pillow:
+//! File-list thumbnails, as Pillow makes them:
 //! `draft("RGB", (2s, 2s))` (JPEG: DCT-scaled decoding), EXIF orientation, RGB (alpha dropped),
 //! `thumbnail((2s, 2s), BILINEAR)` (Pillow's size rounding and reducing step), JPEG quality 82 written
 //! by jpegli with the settings Pillow used (4:2:0, standard tables, baseline).

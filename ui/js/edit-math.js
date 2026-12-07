@@ -109,7 +109,7 @@ function fxParams(d, e) {
 const fxUsed = E => (E && E.steps ? E.steps.filter(s => s.t === 'fx' && s.fx) : [])
   .map(s => (FX_LIST.find(d => d.id === s.fx.id) || { name: s.fx.id }).name)
   .filter((n, i, a) => a.indexOf(n) === i);
-/* chain tool -> the core's step kind (wasm-params.js, fastedit/core.py) and the E fields it reads */
+/* chain tool -> the core's step kind (wasm-params.js, the back end's render.rs) and the E fields it reads */
 const STEP_KIND = { point: 'point', adjust: 'adjust', curves: 'curves', f_bw: 'bw', f_film: 'film', f_sc: 'sc' };
 const STEP_FIELDS = { point: ['point', 'k', 'o', 'gains'], adjust: ['md', 'wb', 'con', 'tones', 'boost', 'sat'],
   curves: ['luts'], bw: ['bw'], film: ['film'], sc: ['sc'], fx: ['fx'] };
@@ -119,7 +119,7 @@ const STEP_FIELDS = { point: ['point', 'k', 'o', 'gains'], adjust: ['md', 'wb', 
    interpolated quadratically in between. Brightness is applied first, then Contrast, then Opacity.
    Film preset first (3D colour table, FILM_PRESETS), then Brightness / Contrast, then Opacity
    (mixes with the filter's input). Applied after the other filters, before Curves.
-   Mirrored by film_apply() in fastedit/edit.py. */
+   Applied by the cores' film step. */
 function filmParams(e) {
   const op = e.flt_film_opacity == null ? 1 : Number(e.flt_film_opacity) / 100;
   if (!(op > 0)) return null;
@@ -239,7 +239,7 @@ function wbMatrix(temp, tint) {
                    distance to the pivot, normalised to 0..1, is pushed along the flow
                    da/dt = a (1 - a)^1.211 (1 + 2.2542 a) for t = ln(1/(2 - Contrast)), capped at 4.2
                    (Resolve's Contrast 2.0 is a very steep curve, not a true step).
-   Table: 4096 entries, x in 1/16 steps (0 .. 255.94). Shared with Python. */
+   Table: 4096 entries, x in 1/16 steps (0 .. 255.94). Sent to the cores as is. */
 const CON_FIT = { b: 1.211, g: 2.2542, tmax: 4.2 };
 function contrastTable(cv, pv) {
   const c = cv == null ? 1 : Number(cv), p = pv == null ? 0.435 : Math.min(0.999, Math.max(0.001, Number(pv)));
@@ -273,7 +273,7 @@ function contrastTable(cv, pv) {
      lift   : RGB *= Y'/Y          (colour scales with the brightness)
      darken : RGB += Y' - Y        (colour keeps its absolute offset)
    Applied in order: Shadows, then Highlights.
-   Table: 4096 entries, Y in 1/16 steps. Shared with Python so preview and output match. */
+   Table: 4096 entries, Y in 1/16 steps. Sent to the cores so preview and output match. */
 const TONE_FIT = {
   shadows: { pos: [0.5822167, 0.7119431, 1.4011680], neg: [0.3470188, 0.4093353, 0.9991983] },
   highlights: { pos: [0.4334345, 1.6821352, 0.1206327], neg: [0.4169995, 1.9857309, 0.1087127] },
@@ -303,7 +303,7 @@ function toneTable(name, v) {
      + : s' = s + a * c  * s^q                     a = amount / 100, 0..1
      - : s' = max(0, s - |a| * cn * s^qn)          weak colours reach grey first
    Both sides are exactly linear in the amount (checked at +-50 and +-100).
-   The gain table (256 entries, by integer s) is shared with Python so preview and output match. */
+   The gain table (256 entries, by integer s) is sent to the cores so preview and output match. */
 const BOOST_FIT = { c: 0.4266654, q: 0.4008857, cn: 0.5967640, qn: 0.3847268 };
 function boostGains(v) {
   const a = (Number(v) || 0) / 100;
@@ -341,7 +341,7 @@ function boostGains(v) {
    One table for all three channels. Shadows s (0..1): x + SH_A s (1 - x / (SH_W s))^SH_P for x < SH_W s,
    i.e. black lifts to about 24 at 100% and the lift fades out by level ~116. Highlights is the exact mirror:
    x - SH_A h (1 - (255 - x) / (SH_W h))^SH_P. The two never overlap. Reuse this in any filter that has
-   Shadows / Highlights sliders; Python only applies the table it is sent. */
+   Shadows / Highlights sliders; the cores only apply the table they are sent. */
 const SH_A = 24.2, SH_W = 116.5, SH_P = 2.6;
 function shLut(s, h) {
   if (!(s > 0) && !(h > 0)) return null;
