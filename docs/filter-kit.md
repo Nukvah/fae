@@ -82,7 +82,7 @@ of whole levels), `rnd`, `u8c`, `div`, `qdiv` (correctly rounded division by a w
 
 Examples: `filters/test_pixel`, `test_blur`, `test_stats` (the kit's hidden test filters).
 
-### Precision rules (learned in G2–G4, see claude/gpu-core-status.md)
+### Precision rules (learned while building the GPU core)
 
 - NVIDIA fuses `a * b + c` into one fma and divides through a reciprocal; lavapipe (the container)
   does neither. Where a result lands exactly on .5 or on a whole level before rounding, the two can
@@ -91,8 +91,8 @@ Examples: `filters/test_pixel`, `test_blur`, `test_stats` (the kit's hidden test
   (the kit does this for Opacity; a filter that needs its own table is the moment to add one to the
   kit, as an optional `"tables"` entry).
 - Divide by whole numbers with `qdiv` / `div`, not `/`, when exact quotients must stay exact.
-- No big freely indexed `var<private>` arrays: D3D12's compiler takes seconds on them (G6: 3.6 s for
-  one shader at start-up). Use `var<workgroup>` or storage memory.
+- No big freely indexed `var<private>` arrays: D3D12's compiler takes seconds on them (3.6 s for
+  one shader at start-up, once). Use `var<workgroup>` or storage memory.
 - Shaders of the Filters list compile at start-up behind the loading screen (one at a time), hidden
   ones on first use.
 

@@ -14,19 +14,11 @@ code (`makeJog`, `spec.wheel` / `spec.grad` in `makeField`) are kept for it. Onl
 a place that should use it.
 
 ### 1.2 Preview speed between fit and 1:1 on big photos
-**Decided 2026-11-23: move the core to the GPU (wgpu), see `docs/gpu-core-plan.md`.** The notes below
-apply until then (and become unnecessary in its wave G6).
-
-Zoomed between ~30 % and 1:1 on a large image, the full-resolution preview is on screen and most of it is
-visible, so dragging a slider renders several megapixels per frame (drafts render the visible part only).
-The fix is a faster core at these sizes, **never** a lower-quality image (see rules).
-- Zoomed-in drafts are a first version: tune the idle time (200 ms), the margin (128 px for Sharpen) and
-  when a draft is used.
-- Carry the Mid/Detail smoothing over between the small and the full-resolution preview, so the first sharp
-  render after zooming in doesn't start from nothing.
+Solved by the GPU core (`docs/history/gpu-core-plan.md`): the preview renders at full resolution on every
+change. Without a GPU the CPU core's reduced copy remains the fallback.
 
 ### 1.3 Check on Windows
-Built and tested in headless Chrome only (no Python core there):
+Built and tested in headless Chrome only:
 - Process an image with stacked tools (e.g. two Film Effects, two Curves) and check the file shows both.
 - Use the new parts on real photos: presets / edit presets, film list, stacking, tiles, crop straighten.
 
@@ -81,8 +73,6 @@ The Edit presets popover and the Copy / Paste edits commands are confusing. Deci
   thumbnails show the image uncropped), and it clears point-correction marker positions.
 - **Built-in presets** (tool and edit presets): none for now, only the user's own.
 - **Film Effect:** Brightness / Contrast may be removed.
-- **Mid/Detail on more than one Adjustments:** the core keeps one smoothing (`MdCache`), so only the first
-  Adjustments has Mid/Detail. Would need a smoothing per step.
 
 ### 2.1 Settings (started)
 The gear in the title bar opens a small Preferences popover (commands.js, `Ctrl+,`), stored in
@@ -94,7 +84,6 @@ Further candidates (none decided): Candidates (none decided):
 - **Preview / performance:** screen-resolution redraw on / off, its delay, preview threads.
 - **Presets:** where `fae_presets.json` lives, import / export.
 - **Interface:** UI scale, window header (custom or Windows frame, now `--native-frame`), language later.
-- **Encoders:** paths to `cjpegli.exe` / `SvtAv1EncApp.exe` if not in `encoders/`.
 
 ## 3. Rules to keep
 

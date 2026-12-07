@@ -1,4 +1,8 @@
-# GPU core (wgpu): plan
+# GPU core (wgpu): plan (history)
+
+> Finished: kept as a record of how the edit moved to the GPU (waves G0–G7). The live preview and Process
+> run on the GPU core; the CPU core is the no-GPU fallback. The current state is in `docs/development.md`,
+> new filters are made with the filter kit (`docs/filter-kit.md`).
 
 Status: **planned** (2026-11-23). Replaces the CPU core (`core/fastedit-core`, run as WebAssembly for the
 live preview and as a Python extension for Process) with one GPU implementation. Built in waves; the app
