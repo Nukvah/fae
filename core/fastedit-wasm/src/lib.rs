@@ -1,7 +1,7 @@
 //! WebAssembly build of fastedit-core for the live preview (ui/wasm/, used by ui/js/preview-worker.js).
 //!
 //! Threads: `initThreadPool(n)` (wasm-bindgen-rayon) starts a pool of Web Workers on shared memory,
-//! then `enable_threads(true)` lets the core use it. Without that (e.g. in node for the parity tests)
+//! then `enable_threads(true)` lets the core use it. Without that (e.g. in node)
 //! the same module runs single-threaded. Must be built with atomics + bulk-memory (build_core.bat).
 use wasm_bindgen::prelude::*;
 

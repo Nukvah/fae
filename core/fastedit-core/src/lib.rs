@@ -1,6 +1,5 @@
-//! Edit math shared by the Python extension (Process, lossy compare preview) and the
-//! WebAssembly live preview. Ported line by line from fastedit/edit.py; output must be
-//! bit-identical to it (checked by tests/parity).
+//! Edit math shared by the back end (Process, lossy compare preview) and the
+//! WebAssembly live preview. Ported line by line from the old Python edit.py.
 //!
 //! Numerics rules: f64 where edit.py uses float64, same operation order, no fast-math,
 //! rounding `floor(x + 0.5)`, truncation `as u8` after clamping, `libm` for pow. Speed may cost up
@@ -199,7 +198,7 @@ pub(crate) fn write_px(o: &mut [u8], pre: [u8; 3], luts: &[[u8; 256]; 3], hist: 
 }
 
 /// Per-channel curves (master curve folded in), in place. Phase-0 smoke test of the whole
-/// chain (Python / WASM binding, data passing, parity harness); the full edit comes in phase 1.
+/// chain (WASM binding, data passing); the full edit comes in phase 1.
 pub fn apply_luts(buf: &mut [u8], width: usize, bpp: usize, luts: &[[u8; 256]; 3]) {
     assert!(bpp == 3 || bpp == 4, "bpp must be 3 or 4");
     assert!(width == 0 || buf.len().is_multiple_of(width * bpp), "buffer is not whole rows");

@@ -20,7 +20,7 @@ Priorities: **P1** blocks a good release or will break the build, **P2** is the 
 | 6 | Check the redesign on Windows (redesign 1.3) | P2 | owner check |
 | 7 | Settings: output folder and file name pattern first | P2 | 1–2 sessions |
 | 8 | The rest of the redesign plan (alternative slider, crop in presets, …) | P2 / later | — |
-| 9 | Tests: retire the Python ports in `tests/pyref`, keep the references that still matter | P3 | 1–2 sessions |
+| 9 | ~~Tests: retire the Python ports~~ (done: the Python tests are gone) | — | — |
 | 10 | Automatic test runs (GitHub Actions) | P3 | 1 session |
 | 11 | Docs that no longer match the code | P3 | small |
 | 12 | Smaller clean-ups (versions, spike page, build without Python, icon) | P3 | small |
@@ -49,8 +49,8 @@ Options:
   nightly feature. Costs a second toolchain and nightly's churn.
 - **c. Stay on 1.100.0.** Nothing to do now; the problem returns with the first crate that needs newer Rust.
 
-Done when: `build_core.bat` builds with no warning on a current stable Rust, the parity tests pass
-(`parity.py check --impl wasm`), and the no-GPU preview is timed before and after.
+Done when: `build_core.bat` builds with no warning on a current stable Rust, the live preview still
+works, and the no-GPU preview is timed before and after.
 
 ### 2. AVIF files the Rust decoder can't open
 Since Pillow left the app (B7 part 2), `avifdec.rs` answers "unsupported" for these and nothing else opens
@@ -63,8 +63,8 @@ them:
 - Also unsupported today: an alpha plane of another size or depth than the colour, and image sequences
   without a primary item (take the first frame). Lower priority; worth doing while the code is open.
 
-Tests: make sample files with `avifenc` (grid: `--grid`; premultiplied: `--premultiply`) into
-`tests/stage/inputs/`, compare against Pillow (still in the test requirements) in `encoders_check.py`.
+Tests: make small sample files with `avifenc` (grid: `--grid`; premultiplied: `--premultiply`) for a
+`cargo test` in `avifdec.rs`.
 The `development.md` "Not yet" line goes when this is done.
 
 ### 3. Visible leftovers of the Python app
@@ -139,26 +139,13 @@ The other candidates (preview performance, UI scale, encoder paths, preset impor
 ## P3 — clean-up
 
 ### 9. Tests: the Python reference code
-`tests/pyref/` and `tests/fastedit/` are the Python app's code kept for the tests. They do three
-different jobs:
-- **`pyref/core.py`** is not old code: it runs the current cores (`fastedit_core`, `fae_gpu`) from Python
-  for the parity, GPU, bench and process tests. Keep it; move it out of `pyref` (e.g. `tests/lib/cores.py`)
-  so the name says what it is.
-- **`tests/fastedit/`** (backend.py, config.py, engine.py) wraps `fae_backend` the way the old shell did and
-  keeps Pillow's decode as an independent reference. Keep while the stage and command tests use it; a
-  rename (`tests/lib/`) would end the confusion with the old app folder.
-- **`pyref/avif.py, jpeg.py, output.py, proc.py, app.py`** are the Python versions the Rust back end
-  replaced. They were the gates of each wave (Rust had to match them), and `encoders_check.py`,
-  `app_check.py`, `commands_check.py` still compare against them. Now that the Rust versions are the app,
-  record their outputs as goldens (as the stage tests already do with `--record-missing`) and compare
-  against those; then delete these files. Pillow and NumPy stay in `tests/requirements.txt` as the
-  independent decoder / maths reference.
+Done: the Python tests, their references (`tests/pyref`, `tests/fastedit`) and the Python extensions
+they needed were removed. Filters are rebuilt as GPU kit filters that approximate the look; checks are
+`cargo test` and looking at the result in the app.
 
 ### 10. Automatic test runs
 There is no CI: every check runs by hand. A GitHub Actions workflow on a Windows runner could run
-`cargo test` (back end, fae-app), build the Python extensions and run `parity.py check`, `stage_check.py`,
-`commands_check.py`, `encoders_check.py` (without the encoder exes it skips those parts). GPU tests need a
-GPU; WARP (`bench_native.py --warp`) may do for correctness. Start with `cargo test` + parity, the cheapest.
+`cargo test` (CPU core, GPU core, back end, fae-app). GPU tests need a GPU; WARP may do for correctness.
 
 ### 11. Docs that no longer match
 - `gpu-core-plan.md` still says "Status: planned"; G0–G5 and G7 are done and G6 is mostly done (the

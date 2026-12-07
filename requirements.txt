@@ -1,5 +1,3 @@
-# Building Fae.exe (build.bat) and the tests; the app itself needs no Python.
-# pillow-heif: its libheif goes next to Fae.exe (HEIC); Pillow and its plugins: the tests' references
-pillow>=11.2
+# Building Fae.exe (build.bat); the app itself needs no Python.
+# pillow-heif: its libheif goes next to Fae.exe (HEIC), copied by core/backend/fae-app/copy_heif.py
 pillow-heif
-pillow-jxl-plugin

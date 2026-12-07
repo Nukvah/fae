@@ -12,7 +12,7 @@ path = "src/main.rs"
 default = ["custom-protocol"]
 # Tauri's production mode (no dev server): the window loads the fae:// protocol this shell serves
 custom-protocol = ["tauri/custom-protocol"]
-# libjpeg-turbo's SIMD + libaom's assembly (needs nasm), as build_backend.bat
+# libjpeg-turbo's SIMD + libaom's assembly (needs nasm), as test_backend.bat
 simd = ["backend/simd"]
 
 [build-dependencies]

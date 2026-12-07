@@ -1,7 +1,7 @@
 //! Pillow's resampling, ported (wave B2): `Image.resize` (Resample.c: separable filters with fixed-point
 //! coefficients, horizontal pass then vertical), `Image.reduce` (Reduce.c: box averages) and the
 //! premultiplied path Pillow takes for RGBA. Same integer maths in the same order, so the results are
-//! identical to Pillow's (tests/stage: resize cases, the size maths, thumbnails). Rows run in parallel.
+//! identical to Pillow's. Rows run in parallel.
 
 use crate::px::{Px, View};
 use rayon::prelude::*;

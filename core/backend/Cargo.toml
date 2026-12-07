@@ -2,13 +2,12 @@
 # behind one command table, so the app shell (Tauri: fae-app) stays thin.
 # Its own workspace, like the GPU core's: the CPU core's Cargo.lock and pinned WASM build stay untouched.
 #   fae-backend     : the library (every command; no Python in it)
-#   fae-backend-py  : Python extension `fae_backend` (the tests: tests/fastedit/backend.py)
-#   fae-app         : the app, Fae.exe: the Tauri shell (B7; build.bat). Not a default member: `cargo test` and the
-#                     Python extension's build don't need Tauri (cargo build -p fae-app does).
+#   fae-app         : the app, Fae.exe: the Tauri shell (B7; build.bat). Not a default member: `cargo test`
+#                     doesn't need Tauri (cargo build -p fae-app does).
 [workspace]
 resolver = "2"
-members = ["fae-aom", "fae-jpegli", "fae-backend", "fae-backend-py", "fae-app"]
-default-members = ["fae-aom", "fae-jpegli", "fae-backend", "fae-backend-py"]
+members = ["fae-aom", "fae-jpegli", "fae-backend", "fae-app"]
+default-members = ["fae-aom", "fae-jpegli", "fae-backend"]
 
 [workspace.package]
 version = "0.7.0"

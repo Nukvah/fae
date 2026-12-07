@@ -1,7 +1,6 @@
 //! Opening images (wave B1): the bytes of a file → 8-bit RGB or RGBA, upright, plus its ICC profile, as
 //! fastedit/engine.py did with Pillow (`Image.open` + `prepare`: EXIF orientation, then RGB, or RGBA when
-//! the image has alpha or a transparent colour). The decoders are chosen to give Pillow's pixels exactly
-//! (tests/stage/stage_check.py):
+//! the image has alpha or a transparent colour). The decoders were chosen to give Pillow's pixels:
 //! - JPEG: jpegli's decoder (fae-jpegli, built in; its pixels differ slightly from Pillow's libjpeg-turbo),
 //!   CMYK / YCCK converted with Pillow's integer formula (inverted when the file has an Adobe marker);
 //! - PNG: the png crate (palette, low bit depths and tRNS expanded, 16 bits → the high byte, as Pillow's
