@@ -8,8 +8,8 @@ Back to the [roadmap](roadmap.md).
 | Wave | What | Status |
 |------|------|--------|
 | CW1 | Dead code: the local HTTP server, the shell's fallback decoder, the external-encoder plumbing (`encoders\` folder, process runner), the B0–B7 wave tags of the command table, `encoder_info` and the "Pillow" JPEG labels | done (PR 21) |
-| CW2 | Comments that point at the Python app (`core.py`, `engine.py`, `output.py`, "as Pillow …", wave numbers): keep the reason, drop the reference | in progress |
-| CW3 | Docs: the finished plans (`rust-backend-plan.md`, `gpu-core-plan.md`) to `docs/history/`, `roadmap.md` trimmed to what is open, Python / PyInstaller lines out of `.gitignore` | open |
+| CW2 | Comments that point at the Python app (`core.py`, `engine.py`, `output.py`, "as Pillow …", wave numbers): keep the reason, drop the reference | done (PR 22) |
+| CW3 | Docs: the finished plans (`rust-backend-plan.md`, `gpu-core-plan.md`) to `docs/history/`, `roadmap.md` trimmed to what is open, Python / PyInstaller lines out of `.gitignore` | in progress |
 | CW4 | One app version for every crate (back end 0.7.0, GPU core 0.7.2, CPU core 0.17.0 today); the GPU spike page (`gpu-spike.html`, `--gpu-spike`) removed | open |
 | CW5 | Once every filter is a GPU kit filter: the CPU core (`fastedit-core`, its WebAssembly preview) shrunk or removed, and with it the Rust 1.100.0 pin (`core/rust-toolchain.toml`) | later |
 
@@ -32,3 +32,14 @@ Back to the [roadmap](roadmap.md).
 - Kept on purpose: where an algorithm is Pillow's, OpenCV's or NumPy's (resampling, `warpAffine`, the
   percentiles, `np.clip` semantics), the name stays: it says which maths the code follows exactly.
 - UI comments that said "Python" for the back end now say the back end.
+
+## CW3: docs
+- `rust-backend-plan.md` and `gpu-core-plan.md` moved to `docs/history/`, each with a note that it is finished;
+  links to them updated (some pointed at a `claude/` folder that no longer exists).
+- `roadmap.md`: only what is open (the Python leftovers, the Python tests and the docs items are done or moved
+  here); the licence list follows the libraries in use.
+- `development.md`: the back end and GPU core sections describe what is, not the move.
+- `redesign-right-panel.md`: 1.2 (solved by the GPU core), the parked "Mid/Detail on more than one Adjustments"
+  (done) and the encoder paths setting (no external encoders) removed.
+- `filter-kit.md`: wave tags and a link to a file that no longer exists.
+- `.gitignore`: the Python and PyInstaller entries (`dist/` stays: build.bat's output).

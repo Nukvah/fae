@@ -1,4 +1,7 @@
-# Rust back end: plan
+# Rust back end: plan (history)
+
+> Finished: kept as a record of how the Python back end moved to Rust (waves B0–B7). Fae.exe has had no
+> Python since; the build has none since December 2026. The current state is in `docs/development.md`.
 
 Status: **B0, B1, B2, B3 done** (on main; geometry.py, colour.py, the Python stage and OpenCV removed).
 **B4 done** (fae_backend 0.5.0): all encoders and AVIF decoding in Rust (rav1e / rav1d), checked by the owner

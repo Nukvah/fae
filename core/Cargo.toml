@@ -1,4 +1,4 @@
-# Rust core of the edit math (see claude/rust-core-plan.md in the project notes).
+# Rust core of the edit math (the CPU core).
 #   fastedit-core : the math, no I/O
 #   fastedit-wasm : WebAssembly for the live preview (ui/wasm/)
 [workspace]

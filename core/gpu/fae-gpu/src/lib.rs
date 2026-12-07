@@ -1,4 +1,4 @@
-//! fae-gpu: the edit chain on the GPU (wgpu + WGSL). See claude/gpu-core-plan.md.
+//! fae-gpu: the edit chain on the GPU (wgpu + WGSL). History: docs/history/gpu-core-plan.md.
 //!
 //! One crate, two builds: natively (DirectX 12 / Vulkan; the back end's Process
 //! and tests) and in the browser (WebGPU; fae-gpu-wasm, the live preview). The same WGSL files run

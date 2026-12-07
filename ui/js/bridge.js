@@ -1,5 +1,5 @@
 'use strict';
-/* The bridge to the app shell (docs/rust-backend-plan.md): the only file that knows what runs the page.
+/* The bridge to the app shell: the only file that knows what runs the page.
    The shell is Tauri (Fae.exe, core/backend/fae-app): one command, call(name, args), and the page on its
    fae protocol, which also serves /preview/<token> and /thumb on the page's own origin.
    Loaded first; everything else uses api() (state.js), Bridge.previewUrl / thumbUrl, Bridge.ready, Bridge.on.

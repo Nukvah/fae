@@ -2,12 +2,6 @@
 fae_settings.json
 fae_presets.json
 
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-
 # OS / editor
 Thumbs.db
 desktop.ini
@@ -15,10 +9,8 @@ desktop.ini
 .vscode/
 .idea/
 
-# PyInstaller
-build/
+# build.bat output
 dist/
-*.spec
 
 # local leftovers from refactoring
 _backup_before_split/
@@ -33,5 +25,5 @@ core/gpu/target/
 core/backend/target/
 ui/gpu/
 
-# Tauri build output (build_app.bat): generated permission schemas
+# Tauri build output (cargo build -p fae-app): generated permission schemas
 core/backend/fae-app/gen/

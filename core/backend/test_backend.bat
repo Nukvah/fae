@@ -1,5 +1,5 @@
 @echo off
-rem Tests the Rust back end (docs/rust-backend-plan.md): cargo test of fae-aom, fae-jpegli and fae-backend.
+rem Tests the Rust back end: cargo test of fae-aom, fae-jpegli and fae-backend.
 rem Fae.exe (build.bat) links the library itself; this script only runs its tests.
 rem It links the CPU core (core\fastedit-core) and the GPU core (core\gpu\fae-gpu) as crates.
 setlocal

@@ -80,27 +80,26 @@ Fae.exe --selftest                  # WebView2 checks + live-preview timings
 
 ### Rust back end
 
-The Python back end moved to Rust wave by wave (`core/backend/`, plan in `docs/rust-backend-plan.md`): one
-table of commands, run by the app (`core/backend/fae-app`, the Tauri shell: window, dialogs, drag-drop,
-Ctrl+V). `ui/js/bridge.js` is
-the only UI file that knows the shell. In Rust: settings, presets, opening images (with the same pixels
-Pillow gave, AVIF through rav1d; HEIC through zune-heic / heic-rs; with
-[nasm](https://nasm.us) installed, the builds use libjpeg-turbo's faster SIMD code), crop / rotate / flip,
-resizing, the file-list thumbnails, White-Patch / Gray-Edge and the whole stage with its cache and previews
-(Pillow's, OpenCV's and NumPy's maths ported, multi-threaded), the encoders (PNG, WebP, JPEG, AVIF through
-libaom, saving), Process and the encoded compare (the back end links the CPU core and the GPU
-core as crates), file lists and serving the page. The Python versions it replaced are gone:
+`core/backend/`: one table of commands (`fae-backend`), run by the app (`core/backend/fae-app`, the Tauri
+shell: window, dialogs, drag-drop, Ctrl+V). `ui/js/bridge.js` is the only UI file that knows the shell. In
+Rust: settings, presets, opening images (jpegli for JPEG, rav1d for AVIF, zune-heic / heic-rs for HEIC,
+jxl-oxide for JPEG XL), crop / rotate / flip, resizing, the file-list thumbnails, White-Patch / Gray-Edge and
+the whole stage with its cache and previews (Pillow's, OpenCV's and NumPy's maths, multi-threaded), the
+encoders (PNG, WebP, JPEG through jpegli, AVIF through libaom; with [nasm](https://nasm.us) installed libaom
+gets its faster assembly), saving, Process and the encoded compare (the back end links the CPU core and the
+GPU core as crates), file lists and serving the page.
 
 ```
-core\backend\test_backend.bat            # cargo test of the back end
-cd core\backend && cargo test -p fae-app
+coreackend	est_backend.bat            # cargo test of the back end
+cd coreackend && cargo test -p fae-app
 ```
 
-Plan, status and how the waves were done: `docs/rust-backend-plan.md`.
+How it moved from Python, wave by wave: `docs/history/rust-backend-plan.md`.
 
-### GPU core (in progress)
+### GPU core
 
-The edit math is moving to the GPU (wgpu + WGSL shaders, `core/gpu/`), in waves. The GPU core runs
+The edit math runs on the GPU (wgpu + WGSL shaders, `core/gpu/`; how it got there:
+`docs/history/gpu-core-plan.md`). The GPU core runs
 every tool (Point correction, Adjustments with Mid/Detail, Curves, Perceptual Saturation, Film Effect,
 Super Contrast, Sharpen) and counts the histograms. The live preview uses it whenever WebGPU is
 available (`ui/js/gpu-view.js`; the status bar says which core draws): it renders the image at full

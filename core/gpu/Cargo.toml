@@ -1,4 +1,4 @@
-# GPU core (wgpu + WGSL), see claude/gpu-core-plan.md. Its own workspace for now, so the CPU core's
+# GPU core (wgpu + WGSL). Its own workspace for now, so the CPU core's
 # Cargo.lock (and its pinned wasm-bindgen for the threaded WASM build) stays untouched.
 #   fae-gpu      : host code + shaders/*.wgsl
 #   fae-gpu-wasm : WebAssembly for the preview (WebGPU in WebView2)

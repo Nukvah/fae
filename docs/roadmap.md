@@ -1,14 +1,12 @@
 # Fae: what's next
 
-Written after 0.7.0 (2026-11-25). The Rust back end (B0–B7) and the GPU core's waves G0–G5 and G7 are done:
-Fae.exe is a Tauri app with no Python at run time. This file lists what is still open, in the order it is
-worth doing. Back to the [README](../README.md); the details of each area stay in their own docs
-(`redesign-right-panel.md`, `gpu-core-plan.md`, `filter-kit.md`, `development.md`).
+Fae.exe is a Tauri app around a Rust back end, with the live preview and Process on the GPU; neither the app
+nor its build needs Python. This file lists what is still open, in the order it is worth doing. Back to the
+[README](../README.md); the details of each area stay in their own docs (`redesign-right-panel.md`,
+`filter-kit.md`, `development.md`; finished plans in `history/`).
 
 Priorities: **P1** blocks a good release or will break the build, **P2** is the next visible work,
 **P3** is clean-up that makes later work cheaper.
-
-Clean-up of the leftovers runs as its own waves: [cleanup-waves.md](cleanup-waves.md).
 
 ## Summary
 
@@ -16,16 +14,14 @@ Clean-up of the leftovers runs as its own waves: [cleanup-waves.md](cleanup-wave
 |---|------|----------|------|
 | 1 | Threaded WebAssembly build: the `atomics` warning becomes an error | P1 | 1 session |
 | 2 | AVIF files that don't open (grids, premultiplied alpha) | P1 | 1–2 sessions |
-| 3 | Visible leftovers of the Python app (`JPEG (Pillow)`) | P1 | small |
-| 4 | Release packaging: installer, settings folder, licences | P1 | 2 sessions |
-| 5 | Edit presets and applying edits to other images (redesign 1.4) | P2 | 2–3 sessions |
-| 6 | Check the redesign on Windows (redesign 1.3) | P2 | owner check |
-| 7 | Settings: output folder and file name pattern first | P2 | 1–2 sessions |
-| 8 | The rest of the redesign plan (alternative slider, crop in presets, …) | P2 / later | — |
-| 9 | ~~Tests: retire the Python ports~~ (done: the Python tests are gone) | — | — |
-| 10 | Automatic test runs (GitHub Actions) | P3 | 1 session |
-| 11 | Docs that no longer match the code | P3 | small |
-| 12 | Smaller clean-ups (versions, spike page, icon) | P3 | small |
+| 3 | Release packaging: installer, settings folder, licences | P1 | 2 sessions |
+| 4 | Edit presets and applying edits to other images (redesign 1.4) | P2 | 2–3 sessions |
+| 5 | Check the redesign on Windows (redesign 1.3) | P2 | owner check |
+| 6 | Settings: output folder and file name pattern first | P2 | 1–2 sessions |
+| 7 | The rest of the redesign plan (alternative slider, crop in presets, …) | P2 / later | — |
+| 8 | Automatic test runs (GitHub Actions) | P3 | 1 session |
+| 9 | Cleanup waves (CW1–CW5) | P3 | see the plan |
+| 10 | Icon at small sizes | P3 | optional |
 
 ## P1 — before the next release
 
@@ -55,7 +51,7 @@ Done when: `build_core.bat` builds with no warning on a current stable Rust, the
 works, and the no-GPU preview is timed before and after.
 
 ### 2. AVIF files the Rust decoder can't open
-Since Pillow left the app (B7 part 2), `avifdec.rs` answers "unsupported" for these and nothing else opens
+`avifdec.rs` answers "unsupported" for these and nothing else opens
 them:
 - **Grid images** (`grid` derived item: the picture is cut into tiles, each an AV1 image; cameras and some
   phones write them for large photos). Decode every tile with rav1d and put them together at the grid's
@@ -69,16 +65,8 @@ Tests: make small sample files with `avifenc` (grid: `--grid`; premultiplied: `-
 `cargo test` in `avifdec.rs`.
 The `development.md` "Not yet" line goes when this is done.
 
-### 3. Visible leftovers of the Python app
-- Without `cjpegli.exe` the JPEG encoder is libjpeg-turbo, but the back end still names it `"pillow"`
-  (`encode.rs` `encode_jpeg`), so the export popover says **JPEG · Pillow** and the compare label
-  **JPEG (Pillow)** (`controls.js`, `compare.js`). Rename to `libjpeg-turbo` in both (keep accepting the old
-  name where saved settings could hold it).
-- Comments that still speak of Python doing the work (`chain-presets.js`: "a new stage from Python";
-  `edit-math.js`: "shared with Python"). Comments only.
-
-### 4. Release packaging
-Today a release is a zip of `dist\Fae` (Fae.exe, `ui\`, `encoders\`). Still open from B7:
+### 3. Release packaging
+Today a release is a zip of `dist\Fae` (Fae.exe and `ui\`). Still open:
 - **Installer.** Tauri can build one (`cargo tauri build`, NSIS or MSI; `tauri.conf.json` has
   `"bundle": {"active": false}` now). Per-user install (no admin), Start menu entry, uninstaller, and an
   "Open with Fae" entry for image files (optional). Keep the zip as the portable version.
@@ -86,7 +74,7 @@ Today a release is a zip of `dist\Fae` (Fae.exe, `ui\`, `encoders\`). Still open
   copy in `Program Files` can't write there. Installed: `%APPDATA%\Fae`; portable (zip): next to Fae.exe as
   now (e.g. a `portable` marker file next to the exe). `paths.rs` is the one place to change.
 - **Licences.** The repository has no LICENSE of its own, and the release ships third-party code that
-  asks for its notice to be included: zune-heic, heic-rs, rav1d, libaom, libjpeg-turbo, libwebp, jpegli, the fonts (OFL, already there) and the emoji
+  asks for its notice to be included: zune-heic, heic-rs, rav1d, libaom, libwebp, jpegli, Highway, the fonts (OFL, already there) and the emoji
   (already there). A `THIRD-PARTY.txt` in the zip / installer, generated where possible
   (`cargo about` for the Rust crates). Choosing Fae's own licence is the owner's decision.
 - **Code signing (later).** Unsigned exes get Windows SmartScreen's warning on first run. A certificate
@@ -96,7 +84,7 @@ Today a release is a zip of `dist\Fae` (Fae.exe, `ui\`, `encoders\`). Still open
 
 ## P2 — the next visible work
 
-### 5. Edit presets and applying edits (redesign 1.4, decided 2026-11-25)
+### 4. Edit presets and applying edits (redesign 1.4, decided 2026-11-25)
 Not built yet. In short (the full spec is in `redesign-right-panel.md` 1.4):
 - Preset cards get an always-visible **gear** (and right-click) with Rename / Duplicate / Delete
   (+ Update with current edits).
@@ -114,12 +102,12 @@ presets; what Ctrl+Shift+C / Ctrl+Shift+V do afterwards.
 Suggested order: the gear menu and the "+" card first (self-contained, in `presets.js`), then the two
 Apply windows (`batch-apply.js`), then Apply preset to… on top of the same window.
 
-### 6. Check the redesign on Windows (redesign 1.3)
+### 5. Check the redesign on Windows (redesign 1.3)
 Built and tested in headless Chrome only. On the PC: process an image with stacked tools (two Film Effects,
 two Curves) and check the file shows both; use presets / edit presets, the film list, stacking, tiles and
 crop straighten on real photos. If this has been done since, strike it from the redesign doc.
 
-### 7. Settings
+### 6. Settings
 Preferences has two entries (tool dock, next image after process). For a batch tool the most useful next
 ones are about output:
 - **Output folder** (next to the source, or a chosen folder) and **file name pattern** (`name_WxH.ext` now).
@@ -127,10 +115,9 @@ ones are about output:
 - Then: start new images with a chosen edit preset; default format / encoder settings.
 The other candidates (preview performance, UI scale, encoder paths, preset import / export) can wait.
 
-### 8. The rest of the redesign plan
+### 7. The rest of the redesign plan
 - **Alternative slider** (1.1): only when there is a place that should use it.
-- **Preview speed between fit and 1:1** (1.2): solved by the GPU core; the notes in 1.2 can go. Without a
-  GPU the CPU preview renders a reduced copy (2560 px per `development.md`; check the code still does) and zooming in shows it scaled up, which the "what you see is
+- **Without a GPU** the CPU preview renders a reduced copy (2560 px per `development.md`; check the code still does) and zooming in shows it scaled up, which the "what you see is
   what you get" rule doesn't allow; acceptable as a fallback, but it should say so in the status bar (check
   it does).
 - **Crop in edit presets** (2, parked): aspect-locked crops; the open questions are listed there.
@@ -139,32 +126,15 @@ The other candidates (preview performance, UI scale, encoder paths, preset impor
 
 ## P3 — clean-up
 
-### 9. Tests: the Python reference code
-Done: the Python tests, their references (`tests/pyref`, `tests/fastedit`) and the Python extensions
-they needed were removed. Filters are rebuilt as GPU kit filters that approximate the look; checks are
-`cargo test` and looking at the result in the app.
-
-### 10. Automatic test runs
+### 8. Automatic test runs
 There is no CI: every check runs by hand. A GitHub Actions workflow on a Windows runner could run
 `cargo test` (CPU core, GPU core, back end, fae-app). GPU tests need a GPU; WARP may do for correctness.
 
-### 11. Docs that no longer match
-- `gpu-core-plan.md` still says "Status: planned"; G0–G5 and G7 are done and G6 is mostly done (the
-  preview worker remains as the no-GPU fallback). Update the status line; mark each wave.
-- `development.md` calls the GPU core "in progress".
-- `redesign-right-panel.md` 2 lists "Mid/Detail on more than one Adjustments" as parked, but
-  `features.md` says every Adjustments copy has its own Mid/Detail. Remove it if done. Its 1.2 notes are
-  obsolete (see 8).
-- `rust-backend-plan.md` is finished: shorten to a status + history note, or move with the GPU plan to
-  `docs/history/`.
+### 9. Cleanup waves
+The leftovers of the Python app and of the moves to Rust and the GPU (dead code, comments, docs, versions,
+the GPU spike page, later the CPU core and the Rust pin): [cleanup-waves.md](cleanup-waves.md).
 
-### 12. Smaller clean-ups
-- **Versions:** the back end says 0.7.0, the GPU core 0.7.2. One version for the app (the splash shows
-  it) and the crates following it, or say in `development.md` which one is the app's.
-- **`ui/gpu-spike.html`, `--gpu-spike`:** the G0 feasibility page. Remove unless it is still used to check a
-  new PC.
-- **`preview 1.webp`** in the repository root: move to `docs/images/` with the screenshots the README
-  wants (`<!-- more screenshots go here -->`).
-- **Icon at small sizes:** checked the 16, 24 and 32 px images in `icon.ico`: the wings read well; the
-  body line is faint at 16 px but fine. Nothing left to fix. On a light taskbar the light tile has
-  little edge; a thin darker outline at 16–24 px only would help if it bothers.
+### 10. Icon at small sizes
+Checked the 16, 24 and 32 px images in `icon.ico`: the wings read well; the body line is faint at 16 px but
+fine. On a light taskbar the light tile has little edge; a thin darker outline at 16–24 px only would help if
+it bothers.
