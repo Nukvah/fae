@@ -4,8 +4,6 @@
 
 <p align="center"><b>Fast Image Editor.</b> Batch-prepare images quickly, mostly from the keyboard.</p>
 
-![Fae](https://github.com/Xzpy909/fae/blob/main/preview%201.webp?raw=true)
-
 <!-- more screenshots go here -->
 
 ## What it does
