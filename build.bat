@@ -14,14 +14,8 @@ where cargo >nul 2>nul || (
   goto :fail
 )
 
-rem CMake builds libaom (AVIF's encoder, core\backend\fae-aom): on PATH, or Visual Studio's own copy, or cmake.org's
-where cmake >nul 2>nul || for /f "usebackq delims=" %%c in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe 2^>nul`) do set "PATH=%%~dpc;%PATH%"
-where cmake >nul 2>nul || if exist "%ProgramFiles%\CMake\bin\cmake.exe" set "PATH=%ProgramFiles%\CMake\bin;%PATH%"
-where cmake >nul 2>nul || (
-  echo CMake is not installed ^(it builds libaom, the AVIF encoder^). Add the C++ CMake tools for Windows
-  echo component in the Visual Studio Installer, or: winget install Kitware.CMake
-  goto :fail
-)
+rem CMake and Perl build libaom (AVIF's encoder): found on PATH, in Visual Studio, Git, MSYS2 ... (see the script)
+call core\backend\fae-aom\find_tools.bat || goto :fail
 
 python -m pip install -q -r requirements.txt || goto :fail
 

@@ -24,8 +24,12 @@ encoders/
 It is optional: without `cjpegli.exe`, JPEG uses libjpeg-turbo, which has no distance mode.
 
 AVIF is encoded by libaom, built into the app: the `fae-aom` crate (`core/backend/fae-aom`) builds the pinned
-libaom release from source with **CMake** (Visual Studio's "C++ CMake tools" component, or cmake.org) and links
-it statically. The build downloads the source tarball once (SHA-256 checked); `FAE_AOM_TARBALL` (a local copy
+libaom release from source with **CMake** and **Perl**, and links it statically. `build.bat` and
+`build_backend.bat` find them through `core/backend/fae-aom/find_tools.bat`: on PATH, Visual Studio's own CMake
+(the "C++ CMake tools for Windows" component), cmake.org's installer, Strawberry Perl, Git for Windows' perl, or
+MSYS2 (`pacman -S mingw-w64-ucrt-x86_64-cmake perl`; another MSYS2 folder than `C:\msys64` goes in `MSYS2_ROOT`).
+The CMake has to be a Windows build with the Visual Studio generators: MSYS2's `ucrt64` / `mingw64` one is, its
+`usr\bin` one isn't. The build downloads the source tarball once (SHA-256 checked); `FAE_AOM_TARBALL` (a local copy
 of it) or `FAE_AOM_SRC` (an unpacked source tree) build without the download. With nasm installed, libaom gets
 its assembly too; without it libaom is plain C (same kind of files, AVIF several times slower).
 
