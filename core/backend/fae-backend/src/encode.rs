@@ -1,13 +1,12 @@
 //! Encoders and saving (B4; output.py, jpeg.py, avif.py): PNG and WebP as Pillow writes them, JPEG through
-//! cjpegli (or libjpeg-turbo as Pillow when it's missing), AVIF through libaom + the muxer (avif.rs). The UI's encoder options are normalised exactly as the Python did, and come back as the
+//! jpegli (built in: fae-jpegli), AVIF through libaom + the muxer (avif.rs). The UI's encoder options are normalised exactly as the Python did, and come back as the
 //! "settings used" of the encoded compare.
 
 use crate::avif;
 use crate::px::View;
-use crate::run::{Runner, TempDir};
+use crate::run::Runner;
 use crate::{Error, ErrorKind};
 use serde_json::{json, Map, Value};
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 pub const FORMATS: [&str; 4] = ["WEBP", "PNG", "JPEG", "AVIF"];
@@ -25,26 +24,14 @@ fn io_err(p: &Path, e: std::io::Error) -> Error {
     Error::new(ErrorKind::Io, format!("{}: {e}", p.display()))
 }
 
-/// The external encoder: `encoders/cjpegli(.exe)` next to the app (AVIF's libaom is built in).
+/// External encoders next to the app (`encoders/`): none is used any more (jpegli and libaom are built in);
+/// the folder is still passed along for ones to come.
 #[derive(Clone, Debug, Default)]
-pub struct Encoders {
-    pub cjpegli: Option<PathBuf>,
-}
+pub struct Encoders {}
 
 impl Encoders {
-    pub fn in_dir(dir: Option<&Path>) -> Encoders {
-        let exe = if cfg!(windows) { ".exe" } else { "" };
-        Encoders {
-            cjpegli: dir.map(|d| d.join(format!("cjpegli{exe}"))),
-        }
-    }
-
-    fn usable(p: &Option<PathBuf>) -> Option<&Path> {
-        p.as_deref().filter(|p| p.is_file())
-    }
-
-    pub fn jpegli(&self) -> Option<&Path> {
-        Self::usable(&self.cjpegli)
+    pub fn in_dir(_dir: Option<&Path>) -> Encoders {
+        Encoders {}
     }
 }
 
@@ -247,11 +234,6 @@ pub fn normalised(fmt: &str, opts: &Value) -> Result<Value, Error> {
         "AVIF" => AvifOpts::from(sub(opts, "avif"))?.to_json(),
         _ => WebpOpts::from(sub(opts, "webp"))?.to_json(),
     })
-}
-
-/// %g of a value with at most a few decimals (cjpegli's distance): "1", "0.5", "25.25".
-fn fmt_g(x: f64) -> String {
-    format!("{x}")
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -526,7 +508,7 @@ pub fn encode_webp(img: View, lossless: bool, quality: f32, method: i32, exact: 
 }
 
 // ---------------------------------------------------------------------------------------------------
-// JPEG: cjpegli, or libjpeg-turbo as Pillow's save(quality=q, optimize=True, progressive=True)
+// JPEG: jpegli, built in (fae-jpegli)
 // ---------------------------------------------------------------------------------------------------
 
 /// jpeg.py `flatten_rgb`: transparent images onto white (Pillow's paste with the alpha as mask).
@@ -545,128 +527,15 @@ pub fn flatten_rgb(img: View) -> Vec<u8> {
     v
 }
 
-/// libjpeg-turbo's encoder (mozjpeg built with its libjpeg-turbo defaults), set up as Pillow does.
-pub fn encode_jpeg_turbo(rgb: &[u8], w: usize, h: usize, quality: i32, icc: Option<&[u8]>) -> Result<Vec<u8>, Error> {
-    use mozjpeg_sys as j;
-    unsafe extern "C-unwind" fn error_exit(c: &mut j::jpeg_common_struct) {
-        let buf = [0u8; 80];
-        if let Some(f) = (*c.err).format_message {
-            f(c, &buf);
-        }
-        let n = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-        std::panic::panic_any(String::from_utf8_lossy(&buf[..n]).into_owned());
-    }
-    unsafe extern "C-unwind" fn emit_message(_c: &mut j::jpeg_common_struct, _lvl: std::os::raw::c_int) {}
-    unsafe extern "C-unwind" fn output_message(_c: &mut j::jpeg_common_struct) {}
-
-    let mut err: Box<j::jpeg_error_mgr> = Box::new(unsafe { std::mem::zeroed() });
-    let mut ci: Box<j::jpeg_compress_struct> = Box::new(unsafe { std::mem::zeroed() });
-    let mut outbuf: *mut u8 = std::ptr::null_mut();
-    let mut outsize: std::os::raw::c_ulong = 0;
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| unsafe {
-        j::jpeg_std_error(&mut err);
-        err.error_exit = Some(error_exit);
-        err.emit_message = Some(emit_message);
-        err.output_message = Some(output_message);
-        ci.common.err = &mut *err;
-        j::jpeg_create_compress(&mut *ci);
-        j::jpeg_mem_dest(&mut ci, &mut outbuf, &mut outsize);
-        ci.image_width = w as u32;
-        ci.image_height = h as u32;
-        ci.input_components = 3;
-        ci.in_color_space = j::J_COLOR_SPACE::JCS_RGB;
-        // Pillow's wheels use libjpeg-turbo: its defaults, not mozjpeg's
-        j::jpeg_c_set_int_param(&mut ci, j::J_INT_PARAM::JINT_COMPRESS_PROFILE, j::JINT_COMPRESS_PROFILE_VALUE::JCP_FASTEST as i32);
-        j::jpeg_set_defaults(&mut ci);
-        j::jpeg_set_quality(&mut ci, quality, 1);
-        j::jpeg_simple_progression(&mut ci);
-        ci.smoothing_factor = 0;
-        ci.optimize_coding = 1;
-        j::jpeg_start_compress(&mut ci, 1);
-        if let Some(icc) = icc.filter(|i| !i.is_empty()) {
-            // Pillow's "extra": APP2 ICC_PROFILE markers, numbered from 1
-            let parts: Vec<&[u8]> = icc.chunks(65533 - 14).collect();
-            for (i, p) in parts.iter().enumerate() {
-                let mut m = b"ICC_PROFILE\0".to_vec();
-                m.extend_from_slice(&[(i + 1) as u8, parts.len() as u8]);
-                m.extend_from_slice(p);
-                j::jpeg_write_marker(&mut ci, 0xE2, m.as_ptr(), m.len() as u32);
-            }
-        }
-        let stride = w * 3;
-        for y in 0..h {
-            let mut row = rgb[y * stride..].as_ptr() as *mut u8;
-            j::jpeg_write_scanlines(&mut ci, &mut row as *mut *mut u8 as _, 1);
-        }
-        j::jpeg_finish_compress(&mut ci);
-    }));
-    let data = if !outbuf.is_null() && r.is_ok() {
-        Some(unsafe { std::slice::from_raw_parts(outbuf, outsize as usize) }.to_vec())
-    } else {
-        None
-    };
-    unsafe {
-        j::jpeg_destroy_compress(&mut ci);
-        if !outbuf.is_null() {
-            libc_free(outbuf as *mut std::ffi::c_void);
-        }
-    }
-    match r {
-        Ok(()) => data.ok_or_else(|| failed("jpeg: no output")),
-        Err(e) => Err(failed(format!("jpeg: {}", e.downcast_ref::<String>().cloned().unwrap_or_default()))),
-    }
-}
-
-extern "C" {
-    #[link_name = "free"]
-    fn libc_free(p: *mut std::ffi::c_void);
-}
-
-/// jpeg.py `encode_jpeg`: (bytes, encoder) — "jpegli" through cjpegli, else "pillow" (libjpeg-turbo, which
-/// has no distance: distance mode uses the quality).
-pub fn encode_jpeg(img: View, o: &JpegOpts, icc: Option<&[u8]>, enc: &Encoders, run: &Runner, req: Option<i64>) -> Result<(Vec<u8>, &'static str), Error> {
+/// jpeg.py `encode_jpeg`, built in: jpegli as cjpegli encodes (its defaults: 4:4:4, adaptive quantization,
+/// progressive level 2, optimized Huffman codes) at the quality or the distance; the ICC profile kept.
+pub fn encode_jpeg(img: View, o: &JpegOpts, icc: Option<&[u8]>, run: &Runner, req: Option<i64>) -> Result<(Vec<u8>, &'static str), Error> {
     let rgb = flatten_rgb(img);
-    let Some(exe) = enc.jpegli() else {
-        return Ok((encode_jpeg_turbo(&rgb, img.w, img.h, o.q as i32, icc)?, "pillow"));
-    };
-    let td = TempDir::new("fie_jpeg_")?;
-    let (src, dst) = (td.0.join("in.png"), td.0.join("out.jpg"));
-    // what cjpegli reads: the pixels and the ICC profile (a fast PNG, as jpeg.py's compress_level 1)
-    let png = encode_png_fast(View::new(img.w, img.h, 3, &rgb), icc)?;
-    std::fs::write(&src, png).map_err(|e| io_err(&src, e))?;
-    let arg = if o.distance { format!("--distance={}", fmt_g(o.d)) } else { format!("--quality={}", o.q) };
-    let cmd: Vec<OsString> = vec![exe.into(), src.into(), dst.clone().into(), arg.into()];
-    let r = run.run(&cmd, req)?;
-    if !r.ok() || !dst.is_file() {
-        return Err(failed(format!("cjpegli failed ({}): {}", r.code_str(), r.message(300))));
-    }
-    Ok((std::fs::read(&dst).map_err(|e| io_err(&dst, e))?, "jpegli"))
-}
-
-/// A quickly written PNG (the encoders' input file): same pixels and ICC as `encode_png`.
-fn encode_png_fast(img: View, icc: Option<&[u8]>) -> Result<Vec<u8>, Error> {
-    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
-    let mut ihdr = (img.w as u32).to_be_bytes().to_vec();
-    ihdr.extend_from_slice(&(img.h as u32).to_be_bytes());
-    ihdr.extend_from_slice(&[8, if img.c == 4 { 6 } else { 2 }, 0, 0, 0]);
-    chunk(&mut out, b"IHDR", &ihdr);
-    if let Some(icc) = icc.filter(|i| !i.is_empty()) {
-        let mut d = b"ICC Profile\0\0".to_vec();
-        d.extend(deflate(std::iter::once(icc), 6, 0, 8)?);
-        chunk(&mut out, b"iCCP", &d);
-    }
-    let n = img.w * img.c;
-    let mut raw = Vec::with_capacity(img.h * (n + 1));
-    for y in 0..img.h {
-        raw.push(0);
-        raw.extend_from_slice(img.row(y));
-    }
-    let z = deflate(std::iter::once(&raw[..]), 1, 0, 8)?;
-    for part in z.chunks(1 << 20) {
-        chunk(&mut out, b"IDAT", part);
-    }
-    chunk(&mut out, b"IEND", &[]);
-    Ok(out)
+    run.check(req)?;
+    let p = if o.distance { jpegli::Params::distance(o.d as f32) } else { jpegli::Params::quality(o.q as u8) };
+    let data = jpegli::encode(&rgb, img.w, img.h, 3, &p, icc.filter(|i| !i.is_empty())).map_err(failed)?;
+    run.check(req)?;
+    Ok((data, "jpegli"))
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -681,11 +550,11 @@ pub struct Encoded {
 }
 
 /// output.py `encode_lossy`: JPEG / AVIF / lossy WebP. AVIF through libaom (alpha kept).
-pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, enc: &Encoders, run: &Runner, req: Option<i64>) -> Result<Encoded, Error> {
+pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, _enc: &Encoders, run: &Runner, req: Option<i64>) -> Result<Encoded, Error> {
     match norm_fmt(fmt) {
         "JPEG" => {
             let o = JpegOpts::from(sub(opts, "jpeg"))?;
-            let (data, encoder) = encode_jpeg(img, &o, icc, enc, run, req)?;
+            let (data, encoder) = encode_jpeg(img, &o, icc, run, req)?;
             Ok(Encoded { data, encoder, used: o.to_json() })
         }
         "AVIF" => {
@@ -764,7 +633,6 @@ mod tests {
         assert!(is_lossy("webp", &json!({"webp": {"lossless": false}})).unwrap());
         assert!(!is_lossy("PNG", &json!(null)).unwrap());
         assert_eq!(norm_fmt("tiff"), "WEBP");
-        assert_eq!((fmt_g(1.0), fmt_g(0.5), fmt_g(25.25), fmt_g(12.345)), ("1".into(), "0.5".into(), "25.25".into(), "12.345".into()));
     }
 
     #[test]

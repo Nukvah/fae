@@ -7,8 +7,8 @@
 #                     Python extension's build don't need Tauri (cargo build -p fae-app does).
 [workspace]
 resolver = "2"
-members = ["fae-aom", "fae-backend", "fae-backend-py", "fae-app"]
-default-members = ["fae-aom", "fae-backend", "fae-backend-py"]
+members = ["fae-aom", "fae-jpegli", "fae-backend", "fae-backend-py", "fae-app"]
+default-members = ["fae-aom", "fae-jpegli", "fae-backend", "fae-backend-py"]
 
 [workspace.package]
 version = "0.7.0"

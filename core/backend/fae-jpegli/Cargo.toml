@@ -1,0 +1,10 @@
+[package]
+name = "fae-jpegli"
+version.workspace = true
+edition.workspace = true
+description = "jpegli (Google's JPEG encoder and decoder) for Fae's JPEG output and for opening JPEGs: built from source and linked statically"
+links = "jpegli"
+build = "build.rs"
+
+[build-dependencies]
+cc = "1"

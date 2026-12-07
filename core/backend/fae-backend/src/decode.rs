@@ -2,8 +2,8 @@
 //! fastedit/engine.py did with Pillow (`Image.open` + `prepare`: EXIF orientation, then RGB, or RGBA when
 //! the image has alpha or a transparent colour). The decoders are chosen to give Pillow's pixels exactly
 //! (tests/stage/stage_check.py):
-//! - JPEG: libjpeg-turbo's decoder (the mozjpeg crate; integer DCT, fancy upsampling, as Pillow), CMYK /
-//!   YCCK converted with Pillow's integer formula (inverted when the file has an Adobe marker);
+//! - JPEG: jpegli's decoder (fae-jpegli, built in; its pixels differ slightly from Pillow's libjpeg-turbo),
+//!   CMYK / YCCK converted with Pillow's integer formula (inverted when the file has an Adobe marker);
 //! - PNG: the png crate (palette, low bit depths and tRNS expanded, 16 bits → the high byte, as Pillow's
 //!   raw modes do; **16-bit grey is scaled the same way** — Pillow clipped it, so such files opened white);
 //! - WebP: image-webp; GIF: the first frame; TIFF, BMP, PNM, TGA: the image crate; ICO: the largest entry;
@@ -157,61 +157,74 @@ pub fn orient(img: &mut Image, o: u32) {
 // ---- JPEG ---------------------------------------------------------------------------------------------
 
 fn jpeg(data: &[u8], draft: Option<(u32, u32)>) -> Result<(Image, Option<Vec<u8>>), Error> {
-    let f = |e| fail("jpeg", e);
-    let mut d = mozjpeg::Decompress::with_markers(mozjpeg::ALL_MARKERS).from_mem(data).map_err(f)?;
+    let mut scale = 1;
     if let Some((dw, dh)) = draft {
-        let (w, h) = (d.width() as u32, d.height() as u32);
+        // the size from the header (SOF), for the draft scale
+        let (w, h) = jpeg_size(data).ok_or_else(|| fail("jpeg", "no frame header"))?;
         // JpegImagePlugin.draft: scale = min(w // dw, h // dh), then the largest of 8, 4, 2, 1 not above it
-        let scale = (w / dw.max(1)).min(h / dh.max(1));
-        let s = [8u32, 4, 2, 1].into_iter().find(|s| scale >= *s).unwrap_or(1);
-        if s > 1 {
-            d.scale((8 / s) as u8);
-        }
+        let s = (w / dw.max(1)).min(h / dh.max(1));
+        scale = [8u32, 4, 2, 1].into_iter().find(|v| s >= *v).unwrap_or(1);
     }
+    let d = jpegli::decode(data, scale).map_err(|e| fail("jpeg", e))?;
     let mut exif = None;
     let mut icc: Vec<(u8, Vec<u8>)> = vec![];
-    let mut adobe = false;
-    for m in d.markers() {
-        match m.marker {
-            mozjpeg::Marker::APP(1) if exif.is_none() && m.data.starts_with(b"Exif\0\0") => exif = Some(m.data.to_vec()),
-            mozjpeg::Marker::APP(2) if m.data.starts_with(b"ICC_PROFILE\0") && m.data.len() >= 14 => {
-                icc.push((m.data[12], m.data[14..].to_vec()))
-            }
-            mozjpeg::Marker::APP(14) if m.data.starts_with(b"Adobe") => adobe = true,
+    for (marker, m) in d.markers {
+        match marker {
+            0xE1 if exif.is_none() && m.starts_with(b"Exif\0\0") => exif = Some(m),
+            0xE2 if m.starts_with(b"ICC_PROFILE\0") && m.len() >= 14 => icc.push((m[12], m[14..].to_vec())),
             _ => {}
         }
     }
     // Pillow: the ICC_PROFILE chunks joined in their sequence order
     icc.sort_by_key(|c| c.0);
     let icc = if icc.is_empty() { None } else { Some(icc.into_iter().flat_map(|c| c.1).collect()) };
-    let cs = d.color_space();
-    // the output size (smaller with a draft scale)
-    let (w, h);
-    let px = if cs == mozjpeg::ColorSpace::JCS_CMYK || cs == mozjpeg::ColorSpace::JCS_YCCK {
-        let mut s = d.to_colorspace(mozjpeg::ColorSpace::JCS_CMYK).map_err(f)?;
-        (w, h) = (s.width() as u32, s.height() as u32);
-        let cmyk = s.read_scanlines::<u8>().map_err(f)?;
-        s.finish().map_err(f)?;
-        let mut px = Vec::with_capacity(cmyk.len() / 4 * 3);
-        for p in cmyk.chunks_exact(4) {
-            // Pillow: Adobe files store CMYK inverted ("CMYK;I"); then cmyk2rgb in integers
-            let (c, m, y, k) = if adobe { (255 - p[0], 255 - p[1], 255 - p[2], 255 - p[3]) } else { (p[0], p[1], p[2], p[3]) };
-            let nk = 255 - k as u32;
-            for v in [c, m, y] {
-                let t = v as u32 * nk + 128;
-                px.push((nk - (((t >> 8) + t) >> 8)) as u8);
+    let (w, h) = (d.width, d.height);
+    let px = match d.channels {
+        4 => {
+            let mut px = Vec::with_capacity(d.px.len() / 4 * 3);
+            for p in d.px.chunks_exact(4) {
+                // Pillow: Adobe files store CMYK inverted ("CMYK;I"); then cmyk2rgb in integers
+                let (c, m, y, k) = if d.adobe { (255 - p[0], 255 - p[1], 255 - p[2], 255 - p[3]) } else { (p[0], p[1], p[2], p[3]) };
+                let nk = 255 - k as u32;
+                for v in [c, m, y] {
+                    let t = v as u32 * nk + 128;
+                    px.push((nk - (((t >> 8) + t) >> 8)) as u8);
+                }
             }
+            px
         }
-        px
-    } else {
-        // grey is decoded as grey and repeated (libjpeg's grey → RGB does the same)
-        let mut s = d.rgb().map_err(f)?;
-        (w, h) = (s.width() as u32, s.height() as u32);
-        let px = s.read_scanlines::<u8>().map_err(f)?;
-        s.finish().map_err(f)?;
-        px
+        // grey is decoded as grey and repeated
+        1 => d.px.iter().flat_map(|&v| [v, v, v]).collect(),
+        _ => d.px,
     };
     Ok((Image { w, h, channels: 3, px, icc, format: "jpeg" }, exif))
+}
+
+/// The image size from a JPEG's frame header (SOFn), for the draft scale.
+fn jpeg_size(data: &[u8]) -> Option<(u32, u32)> {
+    let mut i = 2;
+    while i + 4 <= data.len() {
+        if data[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        let m = data[i + 1];
+        if m == 0xFF || m == 0x01 || (0xD0..=0xD8).contains(&m) {
+            i += if m == 0xFF { 1 } else { 2 };
+            continue;
+        }
+        let len = u16::from_be_bytes([data[i + 2], data[i + 3]]) as usize;
+        // SOF0..SOF15, not DHT (C4), JPG (C8), DAC (CC)
+        if (0xC0..=0xCF).contains(&m) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
+            let s = data.get(i + 5..i + 9)?;
+            return Some((u16::from_be_bytes([s[2], s[3]]) as u32, u16::from_be_bytes([s[0], s[1]]) as u32));
+        }
+        if m == 0xDA || m == 0xD9 {
+            return None;
+        }
+        i += 2 + len;
+    }
+    None
 }
 
 // ---- PNG ----------------------------------------------------------------------------------------------

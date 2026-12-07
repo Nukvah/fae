@@ -1,7 +1,7 @@
 //! File-list thumbnails (wave B2), as fastedit/engine.py `_make_thumb` did with Pillow:
 //! `draft("RGB", (2s, 2s))` (JPEG: DCT-scaled decoding), EXIF orientation, RGB (alpha dropped),
 //! `thumbnail((2s, 2s), BILINEAR)` (Pillow's size rounding and reducing step), JPEG quality 82 written
-//! with libjpeg-turbo's defaults (4:2:0, standard tables), the same encoder settings Pillow uses.
+//! by jpegli with the settings Pillow used (4:2:0, standard tables, baseline).
 
 use crate::px::Px;
 use crate::resample::{self, Filter};
@@ -36,20 +36,12 @@ pub fn thumbnail(img: Px, max: (usize, usize)) -> Px {
     }
 }
 
-/// RGB → JPEG bytes as Pillow's save(..., "JPEG", quality=q) (libjpeg-turbo defaults, baseline).
+/// RGB → JPEG bytes at a quality: jpegli with what Pillow's save(..., "JPEG", quality=q) used (4:2:0, the
+/// standard tables, baseline).
 pub fn encode_jpeg(p: &Px, quality: u8) -> Result<Vec<u8>, Error> {
     let p = if p.c == 3 { p.clone() } else { p.clone().to_rgb() };
-    std::panic::catch_unwind(|| -> std::io::Result<Vec<u8>> {
-        let mut c = mozjpeg::Compress::new(mozjpeg::ColorSpace::JCS_RGB);
-        c.set_fastest_defaults();
-        c.set_size(p.w, p.h);
-        c.set_quality(quality as f32);
-        let mut s = c.start_compress(Vec::new())?;
-        s.write_scanlines(&p.data)?;
-        s.finish()
-    })
-    .map_err(|_| Error::new(ErrorKind::Failed, "jpeg: encoder failed"))?
-    .map_err(|e| Error::new(ErrorKind::Failed, format!("jpeg: {e}")))
+    let params = jpegli::Params { subsample420: true, progressive_level: 0, std_tables: true, ..jpegli::Params::quality(quality) };
+    jpegli::encode(&p.data, p.w, p.h, 3, &params, None).map_err(|e| Error::new(ErrorKind::Failed, format!("jpeg: {e}")))
 }
 
 #[cfg(test)]

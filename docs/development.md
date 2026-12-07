@@ -14,14 +14,13 @@ HEIC / HEIF open through the libheif that comes with `pillow-heif` (`build.bat` 
 
 ### Encoders
 
-The encoder binary is **not in the repository**. It comes with the [release](../../../releases) zip. Put it in the `encoders/` folder:
+No encoder binary is needed: both are built into the app.
 
-```
-encoders/
-└── cjpegli.exe        # jpegli, from libjxl
-```
-
-It is optional: without `cjpegli.exe`, JPEG uses libjpeg-turbo, which has no distance mode.
+JPEG is encoded and decoded by jpegli: the `fae-jpegli` crate (`core/backend/fae-jpegli`) compiles jpegli
+(google/jpegli) and the part of Highway it needs from source with the C++ compiler, linked statically. CMake
+only downloads the pinned commits (jpegli, Highway, and three libjpeg-turbo headers) and the build checks their
+content's SHA-256. No Perl or nasm needed for it. Offline: `FAE_JPEGLI_SRC` (a `git clone --recursive` of
+google/jpegli) or `FAE_JPEGLI_DOWNLOADS` (a folder with the three tarballs).
 
 AVIF is encoded by libaom, built into the app: the `fae-aom` crate (`core/backend/fae-aom`) builds the pinned
 libaom release from source with **CMake** and **Perl**, and links it statically. `build.bat` and
@@ -168,7 +167,6 @@ tests/fastedit/        # the back end from Python (paths, Pillow's decode as its
 tests/pyref/           # the Python versions the Rust back end replaced: the tests' references
 tests/parity/          # bit-exactness tests of both core builds against stored goldens
 tests/stage/, tests/backend/, tests/gpu/, tests/bench/
-encoders/              # cjpegli.exe (from the release)
 build.bat              # dist\Fae\Fae.exe
 requirements.txt       # building and the tests (the app needs no Python)
 ```

@@ -1,5 +1,5 @@
 @echo off
-rem Finds what building libaom (AVIF's encoder, this crate) needs on Windows, for build.bat and
+rem Finds what building libaom (AVIF's encoder, this crate) and fetching jpegli (fae-jpegli) need on Windows, for build.bat and
 rem core\backend\build_backend.bat (call it; it sets the caller's variables):
 rem   CMAKE  a CMake that has the Visual Studio generators (cargo's cmake crate and build.rs run it)
 rem   PERL   perl.exe (libaom's build generates sources with it)
