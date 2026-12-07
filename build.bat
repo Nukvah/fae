@@ -3,8 +3,7 @@ rem Builds dist\Fae\Fae.exe: the app (Tauri window around the Rust back end, cor
 rem no Python at run time. Folder build: Fae.exe with ui\, encoders\ (if present) and heif\ (pillow-heif's
 rem libheif, if installed) next to it; settings and presets are kept there too.
 rem Needs Rust (https://rustup.rs) and the WebView2 runtime (part of Windows 10 / 11). The build itself still
-rem uses Python for the WebAssembly preview's build script (core\build_core.bat) and pillow-heif's libraries
-rem (requirements.txt).
+rem uses Python for pillow-heif's libraries (requirements.txt).
 rem Checks: cargo test -p fae-app (in core\backend), then Fae.exe --selftest (cross-origin isolated, WASM).
 setlocal
 cd /d "%~dp0"

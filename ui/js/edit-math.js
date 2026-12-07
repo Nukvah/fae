@@ -1,6 +1,6 @@
 'use strict';
 /* Edit math: the tables computed from the sliders (computeEdit). The pixels are done by the Rust
-   core (core/fastedit-core): WebAssembly for the live preview (wasm-preview.js), the Python extension
+   core (core/fastedit-core): WebAssembly for the live preview (wasm-preview.js), the back end
    for Process. Both get exactly these tables (jobFor in process.js / wasm-params.js). */
 
 /* ======================================================================

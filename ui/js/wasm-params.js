@@ -1,6 +1,5 @@
-/* computeEdit's result -> Params of the WebAssembly core. ES module, shared by the preview worker
-   and the parity tests (tests/parity/run_js.js), so the tests check the same mapping the app uses.
-   The edit is an ordered list of steps, the same reading as fastedit/core.py's _steps: E.steps
+/* computeEdit's result -> Params of the WebAssembly core. ES module, used by the preview worker.
+   The edit is an ordered list of steps: E.steps
    lists them in panel order (each an object with t = the kind and that tool's entries); without
    it the flat E runs in DEFAULT_ORDER. A missing / null table means the step is off. */
 

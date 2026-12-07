@@ -1,10 +1,9 @@
 # Rust core of the edit math (see claude/rust-core-plan.md in the project notes).
 #   fastedit-core : the math, no I/O
-#   fastedit-py   : Python extension `fastedit_core` (Process, lossy compare preview)
 #   fastedit-wasm : WebAssembly for the live preview (ui/wasm/)
 [workspace]
 resolver = "2"
-members = ["fastedit-core", "fastedit-py", "fastedit-wasm"]
+members = ["fastedit-core", "fastedit-wasm"]
 
 [workspace.package]
 version = "0.17.0"

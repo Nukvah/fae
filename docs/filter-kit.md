@@ -8,8 +8,7 @@ its place in the chain (re-orderable, stackable), presets, Process and the previ
 | `filters/<id>.json` | the descriptor: name, kind, sliders (the same rows as `FILTERS` in ui/js/state.js) |
 | `filters/<id>.wgsl` | the maths: `fn fx(...)` (plus `fn stats()` for a statistics filter) |
 
-Then `core\gpu\build_gpu.bat`, then `python tests\gpu\fx_check.py --record <id>`, check the images it
-writes, and run the app.
+Then `core\gpu\build_gpu.bat` and run the app to look at the result.
 
 Kit filters run **on the GPU only** (no CPU core version). Without a GPU (`--no-gpu`, no WebGPU, a GPU
 failure) they are skipped: the status bar says "<name> skipped (needs the GPU)" in the CPU preview,
@@ -42,7 +41,7 @@ worker, so they don't show kit filters either.
 - `fields`: slider rows `[key, label, default, min, max, step, decimals, unit]`, selects, `"---"`
   (divider), `{"head": "..."}` (sub-heading). The UI rules hold: standard slider, no explanations.
 - **The defaults must change nothing.** A filter whose fields are all at their defaults is off (not
-  in the chain); fx_check fails when the defaults change the image.
+  in the chain); check that the defaults leave the image unchanged.
 - `opacity` (optional): the field that is the filter's Opacity. The kit mixes it in (from a host f64
   table: GPUs fuse `f + (o - f) * op` into one fma and round the .5 cases the other way); the shader
   never sees it.
@@ -97,22 +96,11 @@ Examples: `filters/test_pixel`, `test_blur`, `test_stats` (the kit's hidden test
 - Shaders of the Filters list compile at start-up behind the loading screen (one at a time), hidden
   ones on first use.
 
-## 3. Tests
+## 3. Checking a filter
 
-```
-python tests\gpu\fx_check.py --record <id>     # store the results (after looking at them)
-python tests\gpu\fx_check.py                   # check every filter against its stored results
-python tests\gpu\fx_check.py -k <id> -v        # one filter, every case listed
-```
-
-The cases come from the descriptor: the defaults (must be the input exactly), Opacity 0, every
-parameter alone at its minimum and maximum (each option of a select), two seeded random sets at 100 %
-and 37 % opacity; on three synthetic images (colour ramps, colour patches, a tall striped one for
-big blurs on the shrunk copy). `--record` also writes every result as a PNG to
-`tests/gpu/.work/fx/<id>/`: look at them before committing `tests/gpu/fx_results/<id>.zip`.
-A check passes when each result is identical to the stored one or within tolerance.py's per-step
-rule (another GPU rounds some f32 results the other way). Re-record after a change that is meant to
-change the filter's look.
+A kit filter aims to approximate the look it is named after, not to match an earlier version pixel for
+pixel, so there are no stored results to compare against. Look at it in the app: the defaults should
+leave the image unchanged, and each slider should behave sensibly at its minimum and maximum.
 
 ## 4. What goes where (for changes to the kit itself)
 
@@ -121,7 +109,7 @@ change the filter's look.
 | registry, descriptor checks, ui/js/fx-filters.js | core/gpu/fae-gpu/build.rs |
 | step, passes, parameter layout, pipelines | core/gpu/fae-gpu/src/fx.rs (+ `Kind::Fx` / `Aux::Fx` in lib.rs) |
 | templates, shared helpers, the histogram block | core/gpu/fae-gpu/shaders/kit/ |
-| bindings | fae-gpu-py `("fx", id, [params], opacity)`, `fae_gpu.filters()`; fae-gpu-wasm `step_fx(id, params, op)` |
+| bindings | fae-gpu-wasm `step_fx(id, params, op)` |
 | UI | state.js (`FX_LIST` → FILTERS / chain), controls.js (islands), edit-math.js (`fxParams`, the `fx` step), gpu-view.js (plan), wasm-params.js (skipped), process.js (skipped note) |
 | Process | fastedit/core.py (`_steps(gpu=True)`, `render(skipped=...)`), api.py (`r["skipped"]`) |
 

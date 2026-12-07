@@ -1,6 +1,6 @@
 //! fae-gpu: the edit chain on the GPU (wgpu + WGSL). See claude/gpu-core-plan.md.
 //!
-//! One crate, two builds: natively (DirectX 12 / Vulkan; the Python extension fae-gpu-py, Process
+//! One crate, two builds: natively (DirectX 12 / Vulkan; the back end's Process
 //! and tests) and in the browser (WebGPU; fae-gpu-wasm, the live preview). The same WGSL files run
 //! in both, so preview = export by construction.
 //!

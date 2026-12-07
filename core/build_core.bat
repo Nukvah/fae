@@ -1,7 +1,5 @@
 @echo off
-rem Builds the Rust core:
-rem   1. Python extension fastedit_core  -> installed into the current Python (pip)
-rem   2. WebAssembly for the live preview -> ui\wasm\
+rem Builds the Rust core: WebAssembly for the live preview -> ui\wasm\
 rem Needs Rust (https://rustup.rs, with the "Desktop development with C++" / MSVC build tools).
 rem The app needs the core (there is no NumPy / JS fallback), so build.bat stops when this fails.
 setlocal
@@ -11,19 +9,6 @@ where cargo >nul 2>nul || (
   echo Rust is not installed. Get it from https://rustup.rs and run this again.
   exit /b 1
 )
-
-echo === Python extension ===
-python -m pip install -q -U "maturin>=1.7,<2" || goto :fail
-if exist target\wheels rmdir /s /q target\wheels
-pushd fastedit-py
-rem x86-64-v2 (SSE4.2, every x86 CPU since ~2009): floor() becomes one instruction instead of a
-rem library call. Results are the same: floor is exact either way and nothing gets fused.
-set "RUSTFLAGS=-C target-cpu=x86-64-v2"
-python -m maturin build --release --out ..\target\wheels || (popd & goto :fail)
-set RUSTFLAGS=
-popd
-for %%f in (target\wheels\fastedit_core-*.whl) do python -m pip install -q --force-reinstall --no-deps "%%f" || goto :fail
-python -c "import fastedit_core as c; print('fastedit_core', c.version(), 'threads', c.threads())" || goto :fail
 
 echo === WebAssembly ===
 rustup target add wasm32-unknown-unknown || goto :fail
@@ -51,7 +36,7 @@ if exist ..\ui\wasm rmdir /s /q ..\ui\wasm
 wasm-bindgen --target web --out-dir ..\ui\wasm target\wasm32-unknown-unknown\release\fastedit_wasm.wasm || goto :fail
 
 echo.
-echo Core built: Python extension installed, WebAssembly in ui\wasm\
+echo Core built: WebAssembly in ui\wasm\
 exit /b 0
 
 :fail

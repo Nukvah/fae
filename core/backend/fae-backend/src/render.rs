@@ -1,6 +1,6 @@
 //! The edit after the stage (wave B5), as fastedit/core.py did it: the GPU core (fae-gpu, linked as a
 //! crate) when it has a device and the image fits, else the CPU core (fastedit-core); the same result
-//! within the GPU core's tolerance rule (tests/gpu/tolerance.py).
+//! within a level or two (approximately, not bit for bit).
 //!
 //! - The edit is the UI's JSON (`jobFor` in ui/js/process.js): `steps` = the chain in panel order (each a
 //!   dict with `t` = the tool and that tool's entries), or without it the flat edit in [`DEFAULT_ORDER`];

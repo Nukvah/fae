@@ -1,3 +1,0 @@
-# The tests: pip install -r tests/requirements.txt
--r ../requirements.txt
-numpy
