@@ -2,14 +2,11 @@
 //! server did it:
 //! - [`collect`]: paths → the image files in them (folders walked in sorted order, as `os.walk`);
 //! - [`Thumbs`]: the file list's thumbnails, cached by path and modification time, two made at a time;
-//! - [`serve`]: the shell's HTTP requests → (status, headers, body): the UI files, `/preview/<token>`,
-//!   `/thumb?p=<path>`: Fae.exe's `fae` protocol answers with it; [`start_server`] serves the same on
-//!   127.0.0.1 (the pywebview shell loaded the UI from it until B7; the tests still use it).
+//! - [`serve`]: the page's requests → (status, headers, body): the UI files, `/preview/<token>`,
+//!   `/thumb?p=<path>`: Fae.exe's `fae` protocol answers with it.
 
 use crate::Backend;
 use std::collections::{HashMap, VecDeque};
-use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::SystemTime;
@@ -205,8 +202,7 @@ impl Response {
 
     /// The headers app.py's handler sent (Content-Length aside): the type, Cache-Control (an hour for
     /// thumbnails, nothing else kept), and with `coi` the cross-origin isolation ones that let the page use
-    /// SharedArrayBuffer (the threaded WebAssembly preview). The local server and the Tauri shell's
-    /// protocol both send these.
+    /// SharedArrayBuffer (the threaded WebAssembly preview).
     pub fn headers(&self, coi: bool) -> Vec<(&'static str, &'static str)> {
         let mut h = vec![("Content-Type", self.ctype), ("Cache-Control", if self.cache { "max-age=3600" } else { "no-store" })];
         if coi {
@@ -269,69 +265,12 @@ impl Backend {
         }
     }
 
-    /// The file list's thumbnail of `path` (B2's pixels; cached; the shell's decoder for what Rust can't open).
+    /// The file list's thumbnail of `path` (cached).
     pub fn thumb(&self, path: &str) -> Result<Arc<Vec<u8>>, crate::Error> {
-        self.thumbs.get(path, || match self.thumb_file(Path::new(path), THUMB_MAX) {
-            Err(e) if e.kind == crate::ErrorKind::Unknown && self.fallback.is_some() => {
-                let (img, _) = (self.fallback.as_ref().unwrap())(Path::new(path))?;
-                let t = crate::thumb::thumbnail(img, (THUMB_MAX as usize, THUMB_MAX as usize));
-                crate::thumb::encode_jpeg(&t, 82)
-            }
-            r => r,
-        })
+        self.thumbs.get(path, || self.thumb_file(Path::new(path), THUMB_MAX))
     }
 }
 
-fn status_text(s: u16) -> &'static str {
-    match s {
-        200 => "OK",
-        400 => "Bad Request",
-        404 => "Not Found",
-        501 => "Not Implemented",
-        _ => "Internal Server Error",
-    }
-}
-
-fn handle(b: &Backend, mut s: TcpStream, coi: bool) -> std::io::Result<()> {
-    let mut head = vec![];
-    let mut buf = [0u8; 4096];
-    while !head.windows(4).any(|w| w == b"\r\n\r\n") {
-        let n = s.read(&mut buf)?;
-        if n == 0 || head.len() > 64 * 1024 {
-            return Ok(());
-        }
-        head.extend_from_slice(&buf[..n]);
-    }
-    let line = String::from_utf8_lossy(&head[..head.iter().position(|&c| c == b'\r').unwrap_or(0)]).into_owned();
-    let mut it = line.split(' ');
-    let (method, target) = (it.next().unwrap_or(""), it.next().unwrap_or("/"));
-    let r = if method == "GET" { b.serve(target) } else { text(501, "only GET") };
-    let mut h = format!("HTTP/1.1 {} {}\r\nContent-Length: {}\r\nConnection: close\r\n", r.status, status_text(r.status), r.body.len());
-    for (k, v) in r.headers(coi) {
-        h.push_str(&format!("{k}: {v}\r\n"));
-    }
-    h.push_str("\r\n");
-    s.write_all(h.as_bytes())?;
-    s.write_all(&r.body)?;
-    s.flush()
-}
-
-/// app.py `start_server`: serve [`Backend::serve`] on 127.0.0.1 at a free port (returned), one thread per
-/// connection, for as long as the process runs. `coi`: the cross-origin isolation headers (FASTEDIT_COI=0
-/// turns them off in the shell).
-pub fn start_server(b: Arc<Backend>, coi: bool) -> std::io::Result<u16> {
-    let l = TcpListener::bind(("127.0.0.1", 0))?;
-    let port = l.local_addr()?.port();
-    std::thread::Builder::new().name("fae-http".into()).spawn(move || {
-        for s in l.incoming().flatten() {
-            let b = b.clone();
-            let _ = std::thread::Builder::new().name("fae-http-conn".into()).spawn(move || {
-                let _ = handle(&b, s, coi);
-            });
-        }
-    })?;
-    Ok(port)
-}
 
 #[cfg(test)]
 mod tests {

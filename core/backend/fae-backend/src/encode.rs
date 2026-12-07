@@ -24,17 +24,6 @@ fn io_err(p: &Path, e: std::io::Error) -> Error {
     Error::new(ErrorKind::Io, format!("{}: {e}", p.display()))
 }
 
-/// External encoders next to the app (`encoders/`): none is used any more (jpegli and libaom are built in);
-/// the folder is still passed along for ones to come.
-#[derive(Clone, Debug, Default)]
-pub struct Encoders {}
-
-impl Encoders {
-    pub fn in_dir(_dir: Option<&Path>) -> Encoders {
-        Encoders {}
-    }
-}
-
 // ---------------------------------------------------------------------------------------------------
 // The UI's options, normalised as the Python did (float(), round() half to even, min / max with NaN)
 // ---------------------------------------------------------------------------------------------------
@@ -224,15 +213,6 @@ pub fn is_lossy(fmt: &str, opts: &Value) -> Result<bool, Error> {
         "JPEG" | "AVIF" => true,
         "WEBP" => !WebpOpts::from(sub(opts, "webp"))?.lossless,
         _ => false,
-    })
-}
-
-/// The settings an encode of `fmt` would use (the encoded compare's "opts"): JPEG, AVIF, WebP.
-pub fn normalised(fmt: &str, opts: &Value) -> Result<Value, Error> {
-    Ok(match norm_fmt(fmt) {
-        "JPEG" => JpegOpts::from(sub(opts, "jpeg"))?.to_json(),
-        "AVIF" => AvifOpts::from(sub(opts, "avif"))?.to_json(),
-        _ => WebpOpts::from(sub(opts, "webp"))?.to_json(),
     })
 }
 
@@ -550,7 +530,7 @@ pub struct Encoded {
 }
 
 /// output.py `encode_lossy`: JPEG / AVIF / lossy WebP. AVIF through libaom (alpha kept).
-pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, _enc: &Encoders, run: &Runner, req: Option<i64>) -> Result<Encoded, Error> {
+pub fn encode_lossy(img: View, fmt: &str, opts: &Value, icc: Option<&[u8]>, run: &Runner, req: Option<i64>) -> Result<Encoded, Error> {
     match norm_fmt(fmt) {
         "JPEG" => {
             let o = JpegOpts::from(sub(opts, "jpeg"))?;
@@ -596,10 +576,10 @@ fn splitext(p: &str) -> (&str, &str) {
 }
 
 /// output.py `save_image`: encode and write next to the source; the path written.
-pub fn save(img: View, src: &str, fmt: &str, icc: Option<&[u8]>, opts: &Value, enc: &Encoders, run: &Runner) -> Result<PathBuf, Error> {
+pub fn save(img: View, src: &str, fmt: &str, icc: Option<&[u8]>, opts: &Value, run: &Runner) -> Result<PathBuf, Error> {
     let fmt = norm_fmt(fmt);
     let data = if is_lossy(fmt, opts)? {
-        encode_lossy(img, fmt, opts, icc, enc, run, None)?.data
+        encode_lossy(img, fmt, opts, icc, run, None)?.data
     } else if fmt == "WEBP" {
         encode_webp(img, true, 100.0, 6, true, icc)?
     } else {

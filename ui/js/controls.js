@@ -287,7 +287,7 @@ function syncEncChip() {
   $('#encChipTxt').textContent = f === 'JPEG' ? (P.jpeg_mode === 'd' ? 'd ' + Number(P.jpeg_d).toFixed(2) : 'q ' + P.jpeg_q)
     : f === 'WEBP' ? (P.webp_lossy ? 'q ' + P.webp_q : 'lossless')
     : `q ${P.avif_q} · s${P.avif_speed}` + (P.avif_chroma === '420' ? ' · 4:2:0' : '');
-  $('#encPopTitle').textContent = f === 'JPEG' ? 'JPEG · ' + (S.cmp.jpegli ? 'jpegli' : 'Pillow')
+  $('#encPopTitle').textContent = f === 'JPEG' ? 'JPEG · jpegli'
     : f === 'WEBP' ? 'WEBP · ' + (P.webp_lossy ? 'lossy' : 'lossless')
     : `AVIF · aom ${P.avif_chroma === '420' ? '4:2:0' : '4:4:4'} ${P.avif_depth}-bit`;
 }

@@ -121,8 +121,6 @@ struct State {
 pub struct Stage {
     state: Mutex<State>,
     previews: Mutex<VecDeque<(String, Arc<Vec<u8>>)>>,
-    /// sources the shell decoded itself (formats not in Rust yet): path key -> (mtime, source)
-    given: Mutex<Vec<(String, Option<SystemTime>, Source)>>,
 }
 
 impl Default for Stage {
@@ -130,7 +128,6 @@ impl Default for Stage {
         Stage {
             state: Mutex::new(State { latest_req: -1, ..Default::default() }),
             previews: Mutex::new(VecDeque::new()),
-            given: Mutex::new(Vec::new()),
         }
     }
 }
@@ -215,19 +212,6 @@ impl Stage {
         self.previews.lock().unwrap().iter().find(|(t, _)| t == token).map(|(_, d)| d.clone())
     }
 
-    /// The shell decoded `path` itself (a format not in Rust yet): use these pixels for it.
-    pub fn give_source(&self, path: &Path, img: Px, icc: Option<Vec<u8>>) -> Result<(), Error> {
-        let key = path_key(path);
-        let m = mtime(path)?;
-        let mut g = self.given.lock().unwrap();
-        g.retain(|(k, _, _)| *k != key);
-        g.push((key, m, Source { img: Arc::new(img), icc: icc.map(Arc::new) }));
-        while g.len() > MAX_ENTRIES {
-            g.remove(0);
-        }
-        Ok(())
-    }
-
     fn with_entry<R>(
         &self,
         st: &mut State,
@@ -250,14 +234,7 @@ impl Stage {
             None => None,
         };
         if e.is_none() {
-            let given = {
-                let g = self.given.lock().unwrap();
-                g.iter().find(|(k, gm, _)| *k == key && *gm == m).map(|(_, _, s)| s.clone())
-            };
-            let src = match given {
-                Some(s) => s,
-                None => decode(path)?,
-            };
+            let src = decode(path)?;
             e = Some(Entry { key, mtime: m, src, geo: None, fits: Vec::new() });
         }
         let mut e = e.unwrap();

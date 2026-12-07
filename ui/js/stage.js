@@ -66,8 +66,6 @@ function updateInfo() {
   $('#filePos').textContent = f && S.files.length > 1 ? `${S.cur + 1} / ${S.files.length}` : '';
   $('#outInfo').textContent = I && f
     ? `Output ${I.w}×${I.h} · ${(I.w * I.h / 1e6).toFixed(2)} MP${I.alpha ? (isJpeg() ? ' · alpha → white' : ' · alpha') : ''}`
-      + (isJpeg() && !S.cmp.jpegli ? ' · cjpegli.exe missing, using Pillow' : '')
-      + (S.prefs.fmt === 'AVIF' && !S.cmp.avif ? ' · preview needs Pillow ≥ 11.2 (pip install -U pillow)' : '')
     : '';
   $('#outInfo').title = $('#outInfo').textContent;     // the block shows one line; the full text on hover
   $('#empty').style.display = S.files.length ? 'none' : 'grid';

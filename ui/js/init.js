@@ -1,5 +1,5 @@
 'use strict';
-/* Start-up: settings, encoders, initial files. */
+/* Start-up: settings, initial files. */
 
 /* ======================================================================
    Init
@@ -61,8 +61,6 @@ async function initSteps() {
   } catch (_) {}
   Cmd.syncDock();
   Boot.mark('settings');
-  try { const ji = await api().encoder_info(); S.cmp.jpegli = !!(ji && ji.jpegli); S.cmp.avif = !!(ji && ji.avif); S.cmp.aom = (ji && ji.aom) || ''; } catch (_) {}
-  Boot.mark('encoders');
   S.committed = snapshot();
   syncPanel(); editChanged(); updateInfo();
   Presets.load();

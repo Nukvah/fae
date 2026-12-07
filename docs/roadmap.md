@@ -8,6 +8,8 @@ worth doing. Back to the [README](../README.md); the details of each area stay i
 Priorities: **P1** blocks a good release or will break the build, **P2** is the next visible work,
 **P3** is clean-up that makes later work cheaper.
 
+Clean-up of the leftovers runs as its own waves: [cleanup-waves.md](cleanup-waves.md).
+
 ## Summary
 
 | # | Item | Priority | Size |

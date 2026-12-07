@@ -61,7 +61,7 @@ impl Options {
     }
 }
 
-/// Where the app keeps things: next to Fae.exe (settings, presets, encoders\, ui\). A build run
+/// Where the app keeps things: next to Fae.exe (settings, presets, ui\). A build run
 /// from the repository (core\backend\target\release\Fae.exe) uses the repository's folder: its ui\,
 /// its settings.
 pub struct Dirs {
@@ -90,10 +90,6 @@ impl Dirs {
     /// the user's tool presets and edit presets
     pub fn presets(&self) -> PathBuf {
         self.app.join("fae_presets.json")
-    }
-
-    pub fn encoders(&self) -> PathBuf {
-        self.app.join("encoders")
     }
 
     /// Ctrl+V: an image copied to the clipboard (no file of its own) is saved here as PNG, then opened

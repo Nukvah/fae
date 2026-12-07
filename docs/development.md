@@ -4,7 +4,7 @@ How to build Fae.exe, run the tests, and how the cores fit together. Back to the
 
 ## Requirements
 
-- Windows 10/11 with the WebView2 runtime (part of Windows; the bundled encoders are Windows builds)
+- Windows 10/11 with the WebView2 runtime (part of Windows)
 - To build: Rust from https://rustup.rs (MSVC build tools), CMake and Perl (libaom); no Python
 
 Every format opens with code built into `Fae.exe`. HEIC / HEIF: zune-heic (pure Rust; its RGB matches libheif's
@@ -35,7 +35,7 @@ The app shows which encoder is in use.
 ## Building and running
 
 ```
-build.bat                             # -> dist\Fae\Fae.exe (with ui\, encoders\ next to it); zip dist\Fae
+build.bat                             # -> dist\Fae\Fae.exe (with ui\ next to it); zip dist\Fae
 dist\Fae\Fae.exe [images or folders...]
 dist\Fae\Fae.exe --debug              # opens the web inspector
 dist\Fae\Fae.exe --selftest           # checks the window (cross-origin isolation, WASM, threads) and the cores
