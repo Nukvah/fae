@@ -8,19 +8,20 @@ the owner's check on Windows. What has to match:
 - WebP lossless / lossy (libwebp, the same version as Pillow's): the same bytes;
 - JPEG through cjpegli (when encoders/cjpegli.exe is there) and the Pillow fallback (libjpeg-turbo): the
   same bytes;
-- AVIF through SvtAv1EncApp (when there): the same bytes; always: the 10-bit YUV conversion and the muxer
-  byte for byte (the muxer on AV1 streams taken from Pillow's AVIF files);
+- AVIF: the 10-bit YUV conversion and the muxer byte for byte (the muxer on AV1 streams taken from
+  Pillow's AVIF files);
 - PNG: the same pixels and ICC profile (Pillow's filters are ported exactly; zlib is zlib-rs instead of
   Pillow's zlib-ng, so the bytes and size differ a little: the sizes are printed);
 - the options as the UI sends them (odd values too) give the same settings used, or both fail;
 - output names (_<w>x<h>, _1, _2 ... when taken), save_image's files;
-- the encoded compare's cancellation: a newer request kills a running SvtAv1EncApp / cjpegli;
-- rav1e (replaces Pillow's aom: alpha, the "aom" choice, no SvtAv1EncApp): a different encoder, so no
-  byte check: Pillow opens its files (alpha and ICC kept) and the quality is close to aom's at the same
-  settings (sizes and mean errors printed);
+- the encoded compare's cancellation: a newer request kills a running cjpegli (a stand-in, Unix) and
+  discards a running AVIF encode;
+- libaom (built in): not Pillow's libavif / aom build or settings, so no byte check: Pillow opens its files
+  (alpha and ICC kept) at every setting the UI offers, and the quality is close to Pillow's aom at the same
+  quality / speed / chroma (sizes and mean errors printed);
 - opening AVIF with rav1d + libyuv's conversion ported: the same pixels and ICC as Pillow, and the same
   file-list thumbnails, for AVIFs from Pillow / aom (4:2:0, 4:2:2, 4:4:4, alpha, limited range, grey),
-  rav1e, SvtAv1EncApp and your own (--own).
+  the back end's libaom and your own (--own).
 """
 from __future__ import annotations
 
@@ -114,7 +115,7 @@ def pillow(img, fmt, icc, **kw):
     return b.getvalue()
 
 
-def check_image(name, img, icc, b, has_jpegli, has_svt):
+def check_image(name, img, icc, b, has_jpegli):
     px, w, h, ch = raw(img)
     # PNG
     want = pillow(img, "PNG", icc, compress_level=9, optimize=True)
@@ -143,13 +144,9 @@ def check_image(name, img, icc, b, has_jpegli, has_svt):
             want = output.encode_lossy_py(img, "JPEG", {"jpeg": o}, icc)
             got = b.encode(img, "JPEG", {"jpeg": o}, icc)
             check(f"{name}: JPEG cjpegli {o} bytes", got == want)
-    # AVIF: the YUV conversion, SvtAv1EncApp (when there, RGB only)
+    # AVIF: the YUV conversion
     rgb = np.ascontiguousarray(np.asarray(img.convert("RGB")))
     check(f"{name}: AVIF 10-bit YUV", fb.yuv444p10(px, w, h, ch) == A.rgb_to_yuv444p10(rgb))
-    if has_svt and img.mode == "RGB" and w * h >= 64:
-        o = {"avif": {"enc": "svt", "crf": 30, "preset": 8}}
-        want, got = output.encode_lossy_py(img, "AVIF", o, icc), b.encode(img, "AVIF", o, icc)
-        check(f"{name}: AVIF SvtAv1EncApp bytes", got == want and got[1] == "svt", f"{len(got[0])} bytes" if got else "")
 
 
 def check_mux(cases):
@@ -175,9 +172,11 @@ def check_options():
                              {"d": 12.3456}, {"q": "abc"}, {"q": None}, {"d": [1]}]),
         "webp": (output.webp_opts, [None, {}, {"lossless": False, "q": 50.5}, {"lossless": False, "q": "x"},
                                     {"lossless": 0, "q": 300}, {"lossless": None, "q": 2.5}, {"q": -1}, {"q": "nan"}]),
-        "avif": (A.avif_opts, [None, {}, {"crf": 25.13}, {"crf": "33.4", "preset": 9.5, "aom_q": "7", "aom_speed": -2},
-                               {"crf": None, "preset": None, "enc": "aom"}, {"crf": 0, "enc": "AOM"},
-                               {"crf": 100, "preset": 2.5}, {"crf": 25.125}, {"crf": 25.375}, {"aom_q": [3]}]),
+        "avif": (A.avif_opts, [None, {}, {"q": 25.5}, {"q": "33.4", "speed": 9.5, "chroma": "420", "tune": "SSIM"},
+                               {"q": None, "speed": None, "chroma": 420, "depth": 8}, {"q": 101, "speed": -2, "depth": "9"},
+                               {"chroma": "4:2:0", "tune": "vmaf", "depth": 12, "alpha_q": "auto", "sharpness": None},
+                               {"alpha_q": 55.5, "sharpness": "3"}, {"alpha_q": -4, "sharpness": 99}, {"alpha_q": "nan"},
+                               {"chroma": True, "tune": 5, "q": [3]}, {"q": "inf"}, {"crf": 25, "aom_q": 70}]),
     }
     for key, (fn, cases) in odd.items():
         fmt = {"jpeg": "JPEG", "webp": "WEBP", "avif": "AVIF"}[key]
@@ -198,74 +197,56 @@ _FAKE = {}
 
 
 def _fake_backend():
-    """A back end whose encoders folder has stand-ins (Unix only): SvtAv1EncApp writes a fixed AV1 stream,
-    cjpegli copies a fixed JPEG. Checks the plumbing (arguments, files, muxing) without the real encoders."""
-    if os.name == "nt" or not A.avif_available():
+    """A back end whose encoders folder has a stand-in cjpegli (Unix only) that waits 5 s, then copies a
+    fixed JPEG: the cancellation of a running external encoder, without the real one."""
+    if os.name == "nt":
         return None
     if "b" not in _FAKE:
         d = tempfile.mkdtemp(prefix="fae_enc_")
-        av1 = pillow(Image.new("RGB", (16, 16), (1, 2, 3)), "AVIF", None, quality=50)
-        stream = av1[av1.index(b"mdat") + 4:]
-        ivf = b"DKIF" + bytes(2) + (32).to_bytes(2, "little") + bytes(24) + len(stream).to_bytes(4, "little") + bytes(8) + stream
-        with open(os.path.join(d, "stream.ivf"), "wb") as f:
-            f.write(ivf)
-        svt = os.path.join(d, "SvtAv1EncApp")
-        with open(svt, "w") as f:
-            f.write('#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do [ "$1" = "-b" ] && out="$2"; shift; done\n'
-                    f'[ -n "$SLOW" ] && sleep 5\ncp "{d}/stream.ivf" "$out"\n')
-        os.chmod(svt, 0o755)
-        _FAKE["dir"] = d
+        with open(os.path.join(d, "fixed.jpg"), "wb") as f:
+            f.write(pillow(Image.new("RGB", (16, 16), (1, 2, 3)), "JPEG", None, quality=50))
+        exe = os.path.join(d, "cjpegli")
+        with open(exe, "w") as f:
+            f.write(f'#!/bin/sh\nsleep 5\ncp "{d}/fixed.jpg" "$2"\n')
+        os.chmod(exe, 0o755)
         _FAKE["b"] = backend.Backend(os.path.join(d, "s.json"), os.path.join(d, "p.json"), d)
     return _FAKE["b"]
 
 
-def check_fake_svt():
-    b2 = _fake_backend()
-    if b2 is None:
-        return
-    import pyref.avif as avif_mod
-    img = Image.new("RGB", (40, 30), (200, 10, 50))
-    old = avif_mod.SVTAV1
-    avif_mod.SVTAV1 = os.path.join(_FAKE["dir"], "SvtAv1EncApp")
-    try:
-        o = {"avif": {"crf": 22.25, "preset": 6}}
-        want = output.encode_lossy_py(img, "AVIF", o, b"icc!")
-        got = b2.encode(img, "AVIF", o, b"icc!")
-        check("stand-in SvtAv1EncApp: same file as avif.py", got == want)
-    finally:
-        avif_mod.SVTAV1 = old
-
-
-def check_cancel(b, has_svt):
-    """A newer encoded-compare request kills the running encoder (the real SvtAv1EncApp, or the stand-in)."""
-    big = Image.fromarray(np.random.RandomState(1).randint(0, 256, (2000, 3000, 3), dtype=np.uint8), "RGB")
-    if has_svt:
-        bb, opts = b, {"avif": {"enc": "svt", "crf": 20, "preset": 0}}
-    elif _fake_backend() is not None:
-        os.environ["SLOW"] = "1"
-        bb, opts = _fake_backend(), {"avif": {"enc": "svt"}}
-    else:
-        print("  skip cancellation: no SvtAv1EncApp")
-        return
+def _cancel_run(bb, img, fmt, opts, wait):
+    """Starts an encoded-compare encode, makes a newer request after `wait` s: (result, seconds to stop)."""
     res = {}
 
     def job():
         bb.preview_begin(1000)
         try:
-            res["r"] = bb.encode(big, "AVIF", opts, None, 1000)
+            res["r"] = bb.encode(img, fmt, opts, None, 1000)
         except Cancelled:
             res["r"] = "cancelled"
 
     t = threading.Thread(target=job)
     t.start()
-    time.sleep(1.0)
+    time.sleep(wait)
     t0 = time.time()
     bb.preview_begin(1001)
-    t.join(30)
-    os.environ.pop("SLOW", None)
-    check("cancellation: a newer request stops the encoder", res.get("r") == "cancelled", f"{time.time() - t0:.2f} s")
+    t.join(120)
+    return res.get("r"), time.time() - t0
+
+
+def check_cancel(b):
+    """A newer encoded-compare request kills a running external encoder (the cjpegli stand-in), and the
+    result of a running AVIF encode (libaom, in the process) is dropped."""
+    fake = _fake_backend()
+    if fake is None:
+        print("  skip killing an external encoder: the cjpegli stand-in is Unix only")
+    else:
+        r, dt = _cancel_run(fake, Image.new("RGB", (64, 64), (9, 9, 9)), "JPEG", {"jpeg": {"q": 80}}, 1.0)
+        check("cancellation: a newer request kills the running encoder", r == "cancelled" and dt < 3, f"{dt:.2f} s")
+    big = Image.fromarray(np.random.RandomState(1).randint(0, 256, (2000, 3000, 3), dtype=np.uint8), "RGB")
+    r, dt = _cancel_run(b, big, "AVIF", {"avif": {"q": 80, "speed": 6}}, 0.3)
+    check("cancellation: a newer request drops the running AVIF encode", r == "cancelled", f"{dt:.2f} s")
     try:
-        bb.encode(Image.new("RGB", (8, 8)), "WEBP", {"webp": {"lossless": False}}, None, 999)
+        b.encode(Image.new("RGB", (8, 8)), "WEBP", {"webp": {"lossless": False}}, None, 999)
         check("cancellation: an old request doesn't start", False)
     except Cancelled:
         check("cancellation: an old request doesn't start", True)
@@ -290,31 +271,35 @@ def check_names_and_save(b, has_jpegli):
     check("out_path: no extension", fb.out_path(os.path.join(d, ".hidden"), 1, 2, ".webp") == os.path.join(d, ".hidden_1x2.webp"))
 
 
-def check_rav1e(cases, b):
-    """rav1e for the "aom" settings: Pillow opens the files, alpha and ICC kept; quality next to Pillow's aom."""
+AOM_SETTINGS = [{"q": 80, "speed": 6}, {"q": 50, "speed": 8, "chroma": "420"},
+                {"q": 90, "speed": 9, "depth": 8, "tune": "ssim", "sharpness": 2, "alpha_q": 100},
+                {"q": 70, "speed": 9, "tune": "psnr", "alpha_q": 40}]
+
+
+def check_aom(cases, b):
+    """libaom: Pillow opens the files at the UI's settings, alpha and ICC kept; quality next to Pillow's aom."""
     out = []
     for name, img, icc in cases:
         if img.width * img.height < 64:
             continue
-        for q, sp in ((80, 6), (50, 8)):
-            o = {"avif": {"enc": "aom", "aom_q": q, "aom_speed": sp}}
+        for o in AOM_SETTINGS:
+            o = {"avif": o}
             data, enc, used = b.encode(img, "AVIF", o, icc)
             with Image.open(io.BytesIO(data)) as im:
                 im.load()
                 back = im.convert(img.mode) if im.mode != img.mode else im.copy()
-                ok = im.mode == img.mode and im.info.get("icc_profile") == icc and enc == "rav1e" and used == A.avif_opts(o["avif"])
+                ok = im.mode == img.mode and im.info.get("icc_profile") == icc and enc == "aom" and used == A.avif_opts(o["avif"])
             err = np.abs(np.asarray(back).astype(int) - np.asarray(img).astype(int)).mean()
             note = f"{len(data)} bytes, mean error {err:.2f}"
             if A.avif_available():
                 ref = output.encode_lossy_py(img, "AVIF", o, icc)[0]
                 with Image.open(io.BytesIO(ref)) as r:
                     rerr = np.abs(np.asarray(r.convert(img.mode)).astype(int) - np.asarray(img).astype(int)).mean()
-                note += f" (aom: {len(ref)} bytes, {rerr:.2f})"
+                note += f" (Pillow's aom: {len(ref)} bytes, {rerr:.2f})"
                 ok = ok and err < rerr * 2 + 1
-            check(f"{name}: AVIF rav1e q{q} s{sp}", ok, note)
-            out.append((f"{name} rav1e q{q}", data))
-        if A.svt_available() and img.mode == "RGB" and img.width * img.height >= 64:
-            out.append((f"{name} svt", b.encode(img, "AVIF", {"avif": {"enc": "svt", "crf": 30, "preset": 8}}, icc)[0]))
+            tag = " ".join(f"{k}{v}" for k, v in o["avif"].items())
+            check(f"{name}: AVIF aom {tag}", ok, note)
+            out.append((f"{name} aom {tag}", data))
     return out
 
 
@@ -377,29 +362,26 @@ def main() -> int:
     print(f"fae_backend {fb.version()}; encoders: {ENCODERS_DIR}")
     b = backend.shared()
     has_jpegli = jpegli_available()
-    has_svt = A.svt_available()
-    print(f"cjpegli: {'yes' if has_jpegli else 'no (JPEG checks: the Pillow fallback only)'}; "
-          f"SvtAv1EncApp: {'yes' if has_svt else 'no (AVIF checks: YUV and muxer only)'}")
+    print(f"cjpegli: {'yes' if has_jpegli else 'no (JPEG checks: the Pillow fallback only)'}; libaom {fb.aom_version()}")
     nojpegli = backend.Backend(*(os.path.join(tempfile.mkdtemp(), n) for n in ("s.json", "p.json")), None)
     r = nojpegli.encode(Image.new("RGB", (8, 8)), "JPEG", {"jpeg": {"mode": "d", "q": 70}})
     check("no cjpegli: the libjpeg-turbo fallback", r[1] == "pillow" and r[0] == pillow(Image.new("RGB", (8, 8)), "JPEG", None, quality=70, optimize=True, progressive=True))
     cases = synthetic() + inputs(a.own)
     for name, img, icc in cases:
         print(f"{name} ({img.width} x {img.height} {img.mode}{', ICC' if icc else ''})")
-        check_image(name, img, icc, b, has_jpegli, has_svt)
+        check_image(name, img, icc, b, has_jpegli)
     print("muxer")
     check_mux(cases)
     print("options")
     check_options()
     print("save / names")
     check_names_and_save(b, has_jpegli)
-    print("rav1e")
-    encoded = check_rav1e(cases, b)
+    print("libaom")
+    encoded = check_aom(cases, b)
     print("opening AVIF")
     check_avif_decode(b, encoded, a.own)
     print("stand-in encoders / cancellation")
-    check_fake_svt()
-    check_cancel(b, has_svt)
+    check_cancel(b)
     print("ALL OK" if not FAILS else f"{len(FAILS)} FAILED")
     return 1 if FAILS else 0
 

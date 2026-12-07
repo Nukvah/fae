@@ -2,7 +2,8 @@
 
 Status: **B0, B1, B2, B3 done** (on main; geometry.py, colour.py, the Python stage and OpenCV removed).
 **B4 done** (fae_backend 0.5.0): all encoders and AVIF decoding in Rust (rav1e / rav1d), checked by the owner
-on Windows. **B5 done** (fae_backend 0.6.0): Process and the encoded compare in Rust, the CPU and GPU cores
+on Windows. Later, SVT-AV1 and rav1e were both replaced by libaom (crate `fae-aom`, built from source and
+linked in; see docs/features.md); the B4 notes below describe them as they were. **B5 done** (fae_backend 0.6.0): Process and the encoded compare in Rust, the CPU and GPU cores
 linked into the back end, checked by the owner on Windows; the B4 / B5 clean-up done (the Python versions
 moved to tests/pyref, NumPy only for the tests). **B6 done** (fae_backend 0.7.0): file lists and the local HTTP
 server in Rust, checked by the owner on Windows; the PyInstaller build went from about 300 MB to 140 MB

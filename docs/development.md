@@ -14,17 +14,20 @@ HEIC / HEIF open through the libheif that comes with `pillow-heif` (`build.bat` 
 
 ### Encoders
 
-The encoder binaries are **not in the repository**. They come with the [release](../../../releases) zip. Put them in the `encoders/` folder:
+The encoder binary is **not in the repository**. It comes with the [release](../../../releases) zip. Put it in the `encoders/` folder:
 
 ```
 encoders/
-├── cjpegli.exe        # jpegli, from libjxl
-└── SvtAv1EncApp.exe   # SVT-AV1 (SVT-AV1-HDR fork)
+└── cjpegli.exe        # jpegli, from libjxl
 ```
 
-Both are optional:
-- Without `cjpegli.exe`, JPEG uses libjpeg-turbo, which has no distance mode.
-- Without `SvtAv1EncApp.exe`, AVIF uses rav1e (built in).
+It is optional: without `cjpegli.exe`, JPEG uses libjpeg-turbo, which has no distance mode.
+
+AVIF is encoded by libaom, built into the app: the `fae-aom` crate (`core/backend/fae-aom`) builds the pinned
+libaom release from source with **CMake** (Visual Studio's "C++ CMake tools" component, or cmake.org) and links
+it statically. The build downloads the source tarball once (SHA-256 checked); `FAE_AOM_TARBALL` (a local copy
+of it) or `FAE_AOM_SRC` (an unpacked source tree) build without the download. With nasm installed, libaom gets
+its assembly too; without it libaom is plain C (same kind of files, AVIF several times slower).
 
 The app shows which encoder is in use.
 
@@ -90,7 +93,7 @@ Pillow gave, AVIF through rav1d; HEIC through the libheif that comes with pillow
 [nasm](https://nasm.us) installed, the builds use libjpeg-turbo's faster SIMD code), crop / rotate / flip,
 resizing, the file-list thumbnails, White-Patch / Gray-Edge and the whole stage with its cache and previews
 (Pillow's, OpenCV's and NumPy's maths ported, multi-threaded), the encoders (PNG, WebP, JPEG, AVIF through
-SvtAv1EncApp or rav1e, saving), Process and the encoded compare (the back end links the CPU core and the GPU
+libaom, saving), Process and the encoded compare (the back end links the CPU core and the GPU
 core as crates), file lists and serving the page. Before a part moved, its Python results were stored as
 goldens; the Rust version must match them (exactly, or within the tolerance rule for the parts that
 re-implement OpenCV maths). The Python versions it replaced stay in `tests/pyref/` as the references:
@@ -154,14 +157,14 @@ ui/                    # the app's page
     └── film/          # one file per Film Effect preset (33×33×33 colour table)
 core/                  # Rust core: fastedit-core (math), fastedit-py (Python, the tests), fastedit-wasm (live preview)
 core/gpu/              # GPU core: fae-gpu (wgpu + WGSL), its Python extension and WebAssembly build
-core/backend/          # Rust back end: fae-backend (every command; rav1e from github.com/Nukvah/rav1e-fae),
-                       #   fae-backend-py (Python extension fae_backend, the tests)
+core/backend/          # Rust back end: fae-backend (every command), fae-aom (libaom, AVIF's encoder, built from
+                       #   source), fae-backend-py (Python extension fae_backend, the tests)
 core/backend/fae-app/  # Fae.exe: the Tauri shell (window, the fae protocol for the page, dialogs, drag-drop, Ctrl+V)
 tests/fastedit/        # the back end from Python (paths, Pillow's decode as its fallback) for the tests
 tests/pyref/           # the Python versions the Rust back end replaced: the tests' references
 tests/parity/          # bit-exactness tests of both core builds against stored goldens
 tests/stage/, tests/backend/, tests/gpu/, tests/bench/
-encoders/              # cjpegli.exe, SvtAv1EncApp.exe (from the release)
+encoders/              # cjpegli.exe (from the release)
 build.bat              # dist\Fae\Fae.exe
 requirements.txt       # building and the tests (the app needs no Python)
 ```

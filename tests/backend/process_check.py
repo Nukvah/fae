@@ -188,7 +188,8 @@ def inputs(d):
 
 
 FORMATS = [("WEBP", {}), ("WEBP", {"webp": {"lossless": False, "q": 80}}), ("PNG", {}),
-           ("JPEG", {"jpeg": {"q": 85}}), ("AVIF", {"avif": {"svt": False, "aom_q": 70, "aom_speed": 9}})]
+           ("JPEG", {"jpeg": {"q": 85}}), ("AVIF", {"avif": {"q": 70, "speed": 9}}),
+           ("AVIF", {"avif": {"q": 60, "speed": 8, "chroma": "420", "depth": 8, "tune": "ssim", "alpha_q": 90}})]
 STAGES = [{}, {"resize_on": True, "mode": "Mpix", "mpix": 0.3}, {"rot_q": 1, "angle": 3.5, "flip": True},
           {"wp_on": True, "ge_on": True}]
 

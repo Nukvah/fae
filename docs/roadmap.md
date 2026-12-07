@@ -72,8 +72,6 @@ The `development.md` "Not yet" line goes when this is done.
   (`encode.rs` `encode_jpeg`), so the export popover says **JPEG · Pillow** and the compare label
   **JPEG (Pillow)** (`controls.js`, `compare.js`). Rename to `libjpeg-turbo` in both (keep accepting the old
   name where saved settings could hold it).
-- The AVIF choice `aom` is shown as `rav1e` but stored as `aom` (`controls.js`, `init.js`, `avif.rs`'s
-  `aom_*` options). Internal only; rename when the export code is next touched, reading old settings.
 - Comments that still speak of Python doing the work (`chain-presets.js`: "a new stage from Python";
   `edit-math.js`: "shared with Python"). Comments only.
 
@@ -87,7 +85,7 @@ Today a release is a zip of `dist\Fae` (Fae.exe, `ui\`, `encoders\`, `heif\`). S
   now (e.g. a `portable` marker file next to the exe). `paths.rs` is the one place to change.
 - **Licences.** The repository has no LICENSE of its own, and the release ships third-party code that
   asks for its notice to be included: libheif / libde265 (LGPL, loaded as DLLs, which suits the LGPL),
-  rav1e / rav1d, libjpeg-turbo, libwebp, jpegli, SVT-AV1, the fonts (OFL, already there) and the emoji
+  rav1d, libaom, libjpeg-turbo, libwebp, jpegli, the fonts (OFL, already there) and the emoji
   (already there). A `THIRD-PARTY.txt` in the zip / installer, generated where possible
   (`cargo about` for the Rust crates). Choosing Fae's own licence is the owner's decision.
 - **Code signing (later).** Unsigned exes get Windows SmartScreen's warning on first run. A certificate

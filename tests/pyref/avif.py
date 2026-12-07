@@ -1,18 +1,16 @@
-"""AVIF output: SVT-AV1 + own container muxer, or Pillow's libavif/aom."""
+"""AVIF output: the container muxer and YUV conversion (the Rust back end's reference), the options as the UI
+sends them, and Pillow's libavif/aom at the same settings (a quality reference for the back end's libaom)."""
 from __future__ import annotations
 
 import io
-import os
 import struct
-import tempfile
 import numpy as np
 from PIL import Image, features
-from fastedit.config import AOM_Q_DEFAULT, AOM_SPEED_DEFAULT, AVIF_CRF_DEFAULT, AVIF_PRESET_DEFAULT, SVTAV1
-from .proc import check_cancel, run_encoder
+from fastedit.config import AVIF_Q_DEFAULT, AVIF_SPEED_DEFAULT
 
 
 # ---------------------------------------------------------------------------
-# AVIF via SvtAv1EncApp: RGB -> 10-bit full-range BT.709 YUV 4:4:4 -> SVT (OBU) -> AVIF container
+# RGB -> 10-bit full-range BT.709 YUV 4:4:4; an AV1 OBU stream -> AVIF container
 # ---------------------------------------------------------------------------
 
 
@@ -222,12 +220,8 @@ def ivf_payload(data: bytes) -> bytes:
 # ---------------------------------------------------------------------------
 # AVIF encoding: SVT-AV1 (preferred) or Pillow's libavif/aom (fallback, also used for alpha)
 # ---------------------------------------------------------------------------
-def svt_available() -> bool:
-    return os.path.isfile(SVTAV1)
-
-
 def avif_available() -> bool:
-    """Pillow AVIF support: needed to decode the preview and for the aom fallback."""
+    """Pillow AVIF support: the quality reference and the files the decoder checks open."""
     try:
         return bool(features.check("avif"))
     except Exception:
@@ -241,54 +235,37 @@ def _clampi(v, lo, hi, default):
         return default
 
 
+def _auto(v, lo, hi):
+    """An option that may be "auto" (or missing / not a number): "auto"; else clamped to lo..hi."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return "auto"
+    return "auto" if f != f else int(min(hi, max(lo, round(f))))
+
+
 def avif_opts(o) -> dict:
     o = o if isinstance(o, dict) else {}
-    try:
-        crf = float(o.get("crf", AVIF_CRF_DEFAULT))
-    except (TypeError, ValueError):
-        crf = AVIF_CRF_DEFAULT
-    crf = round(min(70.0, max(1.0, crf)) * 4) / 4          # SVT takes 0.25 steps
-    return {"enc": "aom" if o.get("enc") == "aom" else "svt",     # chosen in the UI; svt falls back to aom
-            "crf": crf, "preset": _clampi(o.get("preset"), 0, 8, AVIF_PRESET_DEFAULT),
-            # separate settings for Pillow's libavif/aom (used without SvtAv1EncApp, or for alpha)
-            "aom_q": _clampi(o.get("aom_q"), 0, 100, AOM_Q_DEFAULT),
-            "aom_speed": _clampi(o.get("aom_speed"), 0, 10, AOM_SPEED_DEFAULT)}
-
-
-def encode_avif_svt(img: Image.Image, o: dict, icc: bytes | None = None) -> bytes:
-    rgb = np.ascontiguousarray(np.asarray(img.convert("RGB")))
-    h, w = rgb.shape[:2]
-    with tempfile.TemporaryDirectory(prefix="fie_avif_") as td:
-        src, dst = os.path.join(td, "in.yuv"), os.path.join(td, "out.ivf")
-        with open(src, "wb") as f:
-            f.write(rgb_to_yuv444p10(rgb))
-        check_cancel()
-        cmd = [SVTAV1, "-i", src, "-w", str(w), "-h", str(h),
-               "--input-depth", "10", "--color-format", "444", "-n", "1", "--avif", "1",
-               "--tune", "3", "--crf", f"{o['crf']:g}", "--preset", str(o["preset"]),
-               "--color-primaries", "1", "--transfer-characteristics", "13",
-               "--matrix-coefficients", "1", "--color-range", "1",
-               "--progress", "0", "-b", dst]
-        r = run_encoder(cmd)
-        if r.returncode != 0 or not os.path.isfile(dst) or os.path.getsize(dst) == 0:
-            msg = (r.stderr or r.stdout or b"").decode(errors="replace").strip()
-            raise RuntimeError(f"SvtAv1EncApp failed ({r.returncode}): {msg[-400:]}")
-        with open(dst, "rb") as f:
-            stream = ivf_payload(f.read())
-    return mux_avif(stream, w, h, icc, nclx=(1, 13, 1, 1))
+    s = lambda k: o[k].lower() if isinstance(o.get(k), str) else None
+    return {"q": _clampi(o.get("q"), 0, 100, AVIF_Q_DEFAULT),
+            "speed": _clampi(o.get("speed"), 0, 9, AVIF_SPEED_DEFAULT),
+            "chroma": "420" if (o.get("chroma") == "420" or (isinstance(o.get("chroma"), (int, float))
+                                and not isinstance(o.get("chroma"), bool) and o.get("chroma") == 420)) else "444",
+            "tune": s("tune") if s("tune") in ("ssim", "psnr") else "iq",
+            "depth": 8 if _clampi(o.get("depth"), 8, 10, 10) < 9 else 10,
+            "alpha_q": _auto(o.get("alpha_q"), 0, 100),
+            "sharpness": _auto(o.get("sharpness"), 0, 7)}
 
 
 def encode_avif(img: Image.Image, opts=None, icc: bytes | None = None) -> tuple[bytes, str]:
+    """Pillow's libavif / aom at the same quality, speed, chroma and depth (not the same bytes: the tune,
+    threads and libaom version differ)."""
     o = avif_opts(opts)
     if img.mode not in ("RGB", "RGBA"):
         img = img.convert("RGB")
-    if o["enc"] == "svt" and svt_available() and img.mode == "RGB":
-        return encode_avif_svt(img, o, icc), "svt"
     if not avif_available():
-        raise RuntimeError("no AVIF encoder: SvtAv1EncApp.exe missing and Pillow has no AVIF "
-                           "(pip install -U pillow, 11.2 or newer)")
-    # aom fallback (also for images with alpha): its own quality / speed, passed straight to Pillow
-    kw = dict(quality=o["aom_q"], speed=o["aom_speed"], subsampling="4:4:4", range="full")
+        raise RuntimeError("Pillow has no AVIF (pip install -U pillow, 11.2 or newer)")
+    kw = dict(quality=o["q"], speed=o["speed"], subsampling="4:2:0" if o["chroma"] == "420" else "4:4:4", range="full")
     if icc:
         kw["icc_profile"] = icc
     buf = io.BytesIO()
@@ -296,7 +273,6 @@ def encode_avif(img: Image.Image, opts=None, icc: bytes | None = None) -> tuple[
         img.save(buf, "AVIF", codec="aom", **kw)
         enc = "aom"
     except Exception:
-        # aom missing from this build: let libavif pick (svt would be 4:2:0 only)
         buf = io.BytesIO()
         img.save(buf, "AVIF", **kw)
         enc = "avif"

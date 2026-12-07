@@ -16,16 +16,25 @@ where cargo >nul 2>nul || (
   exit /b 1
 )
 
+rem CMake builds libaom (AVIF's encoder, core\backend\fae-aom): on PATH, or Visual Studio's own copy, or cmake.org's
+where cmake >nul 2>nul || for /f "usebackq delims=" %%c in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -find Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe 2^>nul`) do set "PATH=%%~dpc;%PATH%"
+where cmake >nul 2>nul || if exist "%ProgramFiles%\CMake\bin\cmake.exe" set "PATH=%ProgramFiles%\CMake\bin;%PATH%"
+where cmake >nul 2>nul || (
+  echo CMake is not installed ^(it builds libaom, the AVIF encoder^). Add the C++ CMake tools for Windows
+  echo component in the Visual Studio Installer, or: winget install Kitware.CMake
+  exit /b 1
+)
+
 echo === Python extension (fae_backend) ===
 python -m pip install -q -U "maturin>=1.7,<2" || goto :fail
 if exist target\wheels rmdir /s /q target\wheels
-rem libjpeg-turbo's SIMD code and rav1e's assembly need nasm to build: same pixels, about 40 %% faster on big
-rem JPEGs, AVIF through rav1e (alpha / the aom choice) several times faster
+rem libjpeg-turbo's SIMD code and libaom's assembly need nasm to build: same pixels, about 40 %% faster on big
+rem JPEGs, AVIF encodes several times faster
 set FEAT=
 rem nasm's installer does not always put it on PATH (winget installs it per user): look in its usual folders too
 where nasm >nul 2>nul || for %%d in ("%ProgramFiles%\NASM" "%LOCALAPPDATA%\bin\NASM" "%LOCALAPPDATA%\Programs\NASM") do if exist "%%~d\nasm.exe" set "PATH=%%~d;%PATH%"
 where nasm >nul 2>nul && set FEAT=--features simd
-if "%FEAT%"=="" echo nasm not found: JPEG decoding and rav1e without SIMD (same pixels, slower). Get it with: winget install nasm
+if "%FEAT%"=="" echo nasm not found: JPEG decoding and libaom (AVIF) without SIMD (same pixels / same kind of files, slower). Get it with: winget install nasm
 pushd fae-backend-py
 rem x86-64-v2 (SSE4.2), as the CPU core's build_core.bat: floor() is one instruction, same results (no FMA)
 set "RUSTFLAGS=-C target-cpu=x86-64-v2"

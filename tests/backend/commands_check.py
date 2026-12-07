@@ -245,10 +245,10 @@ def main() -> int:
     check("sample before any stage -> None", b.call("sample", 0.5, 0.5) is None)
     check_stage(check, b, d)
     # B4: encoder_info (api.py before B4: cjpegli / SvtAv1EncApp found, Pillow's AVIF; now AVIF is built in)
-    from pyref.avif import svt_available
     from pyref.jpeg import jpegli_available
     info = backend.shared().call("encoder_info")
-    check(f"encoder_info {info}", info == {"jpegli": jpegli_available(), "avif": True, "svt": svt_available()})
+    check(f"encoder_info {info}", set(info) == {"jpegli", "avif", "aom"} and info["jpegli"] == jpegli_available()
+          and info["avif"] is True and isinstance(info["aom"], str) and info["aom"] != "")
     try:
         b.call("reveal", "x.png")           # the shell's (Explorer), stays in Python
         check("a command the back end doesn't run raises", False)

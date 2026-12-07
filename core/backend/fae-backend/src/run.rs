@@ -1,4 +1,4 @@
-//! Running the external encoders (cjpegli, SvtAv1EncApp) (B4; proc.py): no console window, and for the
+//! Running the external encoders (cjpegli) (B4; proc.py): no console window, and for the
 //! encoded compare at below-normal priority and cancellable: a newer request kills the older one's process.
 //! Process is cancellable too: `stop_process` kills its encoder run and ends the batch.
 

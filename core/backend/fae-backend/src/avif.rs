@@ -1,5 +1,5 @@
-//! AVIF output through SvtAv1EncApp (B4; avif.py): RGB → 10-bit full-range BT.709 YUV 4:4:4, the
-//! encoder's IVF / OBU stream → a still-image AVIF file (own muxer, byte-exact against avif.py's).
+//! AVIF output (B4; avif.py): RGB → full-range BT.709 YUV, encoded by libaom (crate fae-aom), the AV1 OBU
+//! stream → a still-image AVIF file (own muxer, byte-exact against avif.py's), with an alpha item for RGBA.
 
 use crate::{Error, ErrorKind};
 
@@ -325,6 +325,7 @@ pub fn rgb_to_yuv444p10(px: &[u8], c: usize) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::avifdec::decode;
 
     #[test]
     fn leb_and_ivf() {
@@ -339,6 +340,57 @@ mod tests {
     }
 
     #[test]
+    fn yuv_general() {
+        let (w, h) = (5usize, 3usize);
+        let px: Vec<u8> = (0..w * h * 4).map(|i| (i * 37 % 256) as u8).collect();
+        let old = rgb_to_yuv444p10(&px, 4);
+        let [y, u, v] = rgb_to_yuv(&px, 4, w, h, 10, false);
+        let le: Vec<u8> = [y, u, v].concat().iter().flat_map(|s| s.to_le_bytes()).collect();
+        assert_eq!(le, old);
+        let [y, u, v] = rgb_to_yuv(&[255, 255, 255, 0, 0, 0, 255, 0, 0], 3, 3, 1, 8, true);
+        assert_eq!((y, u.len(), v.len()), (vec![255, 0, 54], 2, 2));
+        assert_eq!(u[0], 128);
+        assert_eq!(v[1], 255); // red alone: Cr at the top
+    }
+
+    #[test]
+    fn quality_scale() {
+        assert_eq!((quality_to_cq(100), quality_to_cq(80), quality_to_cq(0), quality_to_cq(150)), (0, 13, 63, 0));
+        assert_eq!((auto_alpha_quality(80), auto_alpha_quality(0), auto_alpha_quality(99)), (90, 2, 100));
+    }
+
+    #[test]
+    fn aom_round_trip() {
+        use crate::encode::AvifOpts;
+        use serde_json::json;
+        let (w, h) = (48usize, 32usize);
+        let px: Vec<u8> = (0..w * h).flat_map(|i| {
+            let (x, y) = (i % w, i / w);
+            [(x * 5) as u8, (y * 7) as u8, ((x + y) * 3) as u8, if x < 24 { 255 } else { (y * 8) as u8 }]
+        }).collect();
+        let rgb: Vec<u8> = px.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        for (o, c) in [
+            (json!({}), 4),
+            (json!({"chroma": "420", "depth": 8, "tune": "ssim", "speed": 9}), 4),
+            (json!({"q": 95, "tune": "psnr", "sharpness": 2, "alpha_q": 60}), 4),
+            (json!({"q": 70, "chroma": "420"}), 3),
+        ] {
+            let opts = AvifOpts::from(Some(&o)).unwrap();
+            let src = if c == 4 { &px } else { &rgb };
+            let data = encode_aom(src, w, h, c, &opts, Some(b"icc!")).unwrap();
+            let (img, _) = decode(&data).unwrap();
+            assert_eq!((img.w as usize, img.h as usize, img.channels as usize), (w, h, c), "{o}");
+            assert_eq!(img.icc.as_deref(), Some(&b"icc!"[..]));
+            let err: f64 = img.px.iter().zip(src).map(|(a, b)| (*a as f64 - *b as f64).abs()).sum::<f64>() / src.len() as f64;
+            assert!(err < 6.0, "{o}: mean error {err}");
+        }
+        // alpha quality 100 (auto at q 100): lossless alpha
+        let data = encode_aom(&px, w, h, 4, &AvifOpts::from(Some(&json!({"q": 100}))).unwrap(), None).unwrap();
+        let (img, _) = decode(&data).unwrap();
+        assert!(img.px.chunks_exact(4).zip(px.chunks_exact(4)).all(|(a, b)| a[3] == b[3]));
+    }
+
+    #[test]
     fn yuv_neutral() {
         let v = rgb_to_yuv444p10(&[255, 255, 255, 0, 0, 0], 3);
         assert_eq!(&v[0..4], &[0xFF, 0x03, 0, 0]); // Y: 1023, 0
@@ -346,133 +398,110 @@ mod tests {
     }
 }
 
-// ---- rav1e (B4: replaces Pillow's libavif / aom for alpha, the UI's "aom" choice, no SvtAv1EncApp) --------
+// ---- libaom (fae-aom): colour and, for RGBA, a monochrome alpha item --------------------------------------
 
-/// ravif's quality (0..100) → rav1e quantizer.
-fn quality_to_quantizer(quality: f32) -> usize {
-    let q = quality / 100.0;
-    let x = if q >= 0.82 { (1.0 - q) * 2.6 } else if q > 0.25 { q.mul_add(-0.5, 1.0 - 0.125) } else { 1.0 - q };
-    (x * 255.0).round().clamp(0.0, 255.0) as usize
-}
-
-/// rav1e's settings for a still image at `speed` (ravif's tweaks of the speed preset).
-fn speed_settings(speed: u8, quantizer: usize) -> rav1e::config::SpeedSettings {
-    use rav1e::config::*;
-    use rav1e::prelude::*;
-    let low_quality = quantizer < quality_to_quantizer(55.0);
-    let high_quality = quantizer > quality_to_quantizer(80.0);
-    let max_block = if high_quality { 16 } else { 64 };
-    let mut s = SpeedSettings::from_preset(speed);
-    s.multiref = false;
-    s.rdo_lookahead_frames = 1;
-    s.scene_detection_mode = SceneDetectionSpeed::None;
-    s.motion.include_near_mvs = false;
-    s.motion.use_satd_subpel = false;
-    s.fast_deblock = speed >= 7 && !high_quality;
-    s.transform.reduced_tx_set = speed == 4 || speed >= 9;
-    s.transform.tx_domain_rate = speed >= 10;
-    s.transform.rdo_tx_decision = speed <= 4 && !high_quality;
-    s.transform.enable_inter_tx_split = speed >= 9;
-    s.partition.encode_bottomup = speed <= 2;
-    s.cdef = low_quality && speed <= 9;
-    s.lrf = low_quality && speed <= 8;
-    s.sgr_complexity = if speed <= 2 { SGRComplexityLevel::Full } else { SGRComplexityLevel::Reduced };
-    s.prediction.fine_directional_intra = speed <= 6;
-    s.prediction.prediction_modes = if speed <= 1 { PredictionModesSetting::ComplexAll } else { PredictionModesSetting::Simple };
-    let (lo, hi) = match speed {
-        0 => (4, 64.min(max_block)),
-        1 if low_quality => (4, 64.min(max_block)),
-        2 if low_quality => (4, 32.min(max_block)),
-        1..=4 => (4, 16),
-        5..=8 => (8, 16),
-        _ => (16, 16),
+/// 8-bit RGB (3 or 4 channels: alpha ignored) → full-range BT.709 Y, Cb, Cr planes of `depth` bits (8 or 10),
+/// 4:4:4 or 4:2:0 (the mean of each 2 x 2 block's Cb / Cr, the edge blocks over the pixels there). The same
+/// float32 steps as `rgb_to_yuv444p10`: at 10-bit 4:4:4 the same values.
+pub fn rgb_to_yuv(px: &[u8], c: usize, w: usize, h: usize, depth: u8, i420: bool) -> [Vec<u16>; 3] {
+    use rayon::prelude::*;
+    let max = ((1u32 << depth) - 1) as f32;
+    let mid = (1u32 << (depth - 1)) as f32;
+    let k = (1.0f64 / 255.0) as f32;
+    let (kr, kg, kb, dcb, dcr) = (0.2126f64 as f32, 0.7152f64 as f32, 0.0722f64 as f32, 1.8556f64 as f32, 1.5748f64 as f32);
+    let q = |v: f32| v.round_ties_even().clamp(0.0, max) as u16;
+    let ycc = |i: usize| {
+        let p = &px[i * c..i * c + 3];
+        let (r, g, b) = (p[0] as f32 * k, p[1] as f32 * k, p[2] as f32 * k);
+        let yy = kr * r + kg * g + kb * b;
+        (yy, (b - yy) / dcb, (r - yy) / dcr)
     };
-    let sz = |s: u32| match s {
-        4 => BlockSize::BLOCK_4X4,
-        8 => BlockSize::BLOCK_8X8,
-        16 => BlockSize::BLOCK_16X16,
-        32 => BlockSize::BLOCK_32X32,
-        _ => BlockSize::BLOCK_64X64,
-    };
-    s.partition.partition_range = PartitionRange::new(sz(lo), sz(hi));
-    s
-}
-
-/// One still frame through rav1e: 10-bit full range, 4:4:4 (3 planes) or monochrome (1 plane, alpha).
-/// The OBUs (sequence header + frame).
-fn rav1e_encode(w: usize, h: usize, planes: &[&[u16]], quantizer: usize, speed: u8) -> Result<Vec<u8>, Error> {
-    use rav1e::prelude::*;
-    let mono = planes.len() == 1;
-    // One tile per thread, down to 256 x 256 px tiles at any speed. (ravif keeps big tiles at the slow
-    // speeds for compression; that left a 6 MP image on one core at speeds 1-2, 20x slower, while 24
-    // tiles cost < 0.5 % in size.)
-    let min_tile = 256;
-    let threads = rayon::current_num_threads();
-    let enc = EncoderConfig {
-        width: w,
-        height: h,
-        bit_depth: 10,
-        chroma_sampling: if mono { ChromaSampling::Cs400 } else { ChromaSampling::Cs444 },
-        chroma_sample_position: ChromaSamplePosition::Unknown,
-        pixel_range: PixelRange::Full,
-        color_description: if mono {
-            None
-        } else {
-            Some(ColorDescription {
-                color_primaries: ColorPrimaries::BT709,
-                transfer_characteristics: TransferCharacteristics::SRGB,
-                matrix_coefficients: MatrixCoefficients::BT709,
-            })
-        },
-        still_picture: true,
-        quantizer,
-        min_quantizer: quantizer as u8,
-        tune: Tune::Psychovisual,
-        tiles: threads.min((w * h) / (min_tile * min_tile)).max(1),
-        speed_settings: speed_settings(speed, quantizer),
-        ..EncoderConfig::with_speed_preset(speed)
-    };
-    let cfg = Config::new().with_encoder_config(enc).with_threads(threads);
-    let mut ctx: Context<u16> = cfg.new_context().map_err(|e| bad(format!("rav1e: {e}")))?;
-    let mut frame = ctx.new_frame();
-    for (i, p) in planes.iter().enumerate() {
-        frame.planes[i].copy_from_raw_u8(&p.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>(), w * 2, 2);
-    }
-    ctx.send_frame(frame).map_err(|e| bad(format!("rav1e: {e}")))?;
-    ctx.flush();
-    let mut out = ctx.container_sequence_header()[4..].to_vec(); // av1C's configOBUs: the sequence header
-    loop {
-        match ctx.receive_packet() {
-            Ok(p) => out.extend_from_slice(&p.data),
-            Err(EncoderStatus::Encoded) => continue,
-            Err(EncoderStatus::LimitReached) => break,
-            Err(e) => return Err(bad(format!("rav1e: {e}"))),
+    let mut y = vec![0u16; w * h];
+    y.par_chunks_mut(w).enumerate().for_each(|(r, row)| {
+        for (x, o) in row.iter_mut().enumerate() {
+            *o = q(ycc(r * w + x).0 * max);
         }
-    }
-    Ok(out)
+    });
+    let (cw, ch) = if i420 { (w.div_ceil(2), h.div_ceil(2)) } else { (w, h) };
+    let (mut u, mut v) = (vec![0u16; cw * ch], vec![0u16; cw * ch]);
+    u.par_chunks_mut(cw).zip(v.par_chunks_mut(cw)).enumerate().for_each(|(r, (ur, vr))| {
+        for x in 0..cw {
+            let (cb, cr) = if !i420 {
+                let (_, cb, cr) = ycc(r * w + x);
+                (cb, cr)
+            } else {
+                let (mut sb, mut sr, mut n) = (0f32, 0f32, 0f32);
+                for yy in (2 * r)..(2 * r + 2).min(h) {
+                    for xx in (2 * x)..(2 * x + 2).min(w) {
+                        let (_, cb, cr) = ycc(yy * w + xx);
+                        sb += cb;
+                        sr += cr;
+                        n += 1.0;
+                    }
+                }
+                (sb / n, sr / n)
+            };
+            ur[x] = q(cb * max + mid);
+            vr[x] = q(cr * max + mid);
+        }
+    });
+    [y, u, v]
 }
 
-/// AVIF through rav1e: 10-bit 4:4:4 full-range BT.709 colour (the same YUV as the SvtAv1EncApp path)
-/// and, for RGBA, a 10-bit monochrome alpha item. `quality` / `speed` as the UI's aom settings.
-pub fn encode_rav1e(px: &[u8], w: usize, h: usize, c: usize, quality: i64, speed: i64, icc: Option<&[u8]>) -> Result<Vec<u8>, Error> {
-    let q = quality.clamp(0, 100) as f32;
-    let speed = speed.clamp(0, 10) as u8;
-    let yuv = rgb_to_yuv444p10(px, c);
-    let s: Vec<u16> = yuv.chunks_exact(2).map(|b| u16::from_le_bytes([b[0], b[1]])).collect();
-    let n = w * h;
-    let planes = [&s[..n], &s[n..2 * n], &s[2 * n..]];
+/// The version of the libaom linked in, e.g. "v3.15.3".
+pub fn aom_version() -> String {
+    aom::version()
+}
+
+/// The UI's quality (0..100, 100 best) → aom's quantizer (cq-level 0..63), as libavif maps it.
+pub fn quality_to_cq(q: i64) -> u8 {
+    ((100 - q.clamp(0, 100)) * 63 + 50).div_euclid(100) as u8
+}
+
+/// The alpha's quality when it follows the colour's ("Auto"): a bit higher, 100 at the top end.
+pub fn auto_alpha_quality(q: i64) -> i64 {
+    let q = q.clamp(0, 100) as f32;
+    ((q + 100.0) / 2.0).min(q + q / 4.0 + 2.0).round().min(100.0) as i64
+}
+
+/// AVIF through libaom: full-range BT.709 colour (4:4:4 or 4:2:0, 8 or 10 bits) and, for RGBA, a monochrome
+/// alpha item of the same depth (lossless at alpha quality 100); colour and alpha encoded side by side.
+pub fn encode_aom(px: &[u8], w: usize, h: usize, c: usize, o: &crate::encode::AvifOpts, icc: Option<&[u8]>) -> Result<Vec<u8>, Error> {
+    let depth = o.depth as u8;
+    let i420 = o.chroma == "420";
+    let tune = match o.tune {
+        "ssim" => aom::Tune::Ssim,
+        "psnr" => aom::Tune::Psnr,
+        _ => aom::Tune::Iq,
+    };
+    let base = aom::Params {
+        width: w as u32,
+        height: h as u32,
+        depth,
+        mono: false,
+        i420,
+        cq: quality_to_cq(o.q),
+        lossless: false,
+        speed: o.speed as u8,
+        tune,
+        sharpness: o.sharpness.map(|s| s as u8),
+        threads: rayon::current_num_threads() as u32,
+        color: true,
+    };
+    let color = || {
+        let [y, u, v] = rgb_to_yuv(px, c, w, h, depth, i420);
+        aom::encode(&base, &[&y, &u, &v]).map_err(bad)
+    };
     if c != 4 {
-        let color = rav1e_encode(w, h, &planes, quality_to_quantizer(q), speed)?;
-        return mux(&color, w as u32, h as u32, icc, (1, 13, 1, 1));
+        return mux(&color()?, w as u32, h as u32, icc, (1, 13, 1, 1));
     }
-    let a: Vec<u16> = px.chunks_exact(4).map(|p| ((p[3] as u16) << 2) | (p[3] as u16 >> 6)).collect();
-    let aq = ((q + 100.0) / 2.0).min(q + q / 4.0 + 2.0);
-    // colour and alpha side by side: each fills the cores the other leaves idle (its last tiles, its
-    // frame-level steps)
-    let (color, alpha) = rayon::join(
-        || rav1e_encode(w, h, &planes, quality_to_quantizer(q), speed),
-        || rav1e_encode(w, h, &[&a], quality_to_quantizer(aq), speed),
-    );
+    let aq = o.alpha_q.unwrap_or_else(|| auto_alpha_quality(o.q));
+    let ap = aom::Params { mono: true, i420: false, color: false, cq: quality_to_cq(aq), lossless: aq >= 100, ..base };
+    let alpha = || {
+        let a: Vec<u16> = px.chunks_exact(4).map(|p| if depth > 8 { ((p[3] as u16) << 2) | (p[3] as u16 >> 6) } else { p[3] as u16 }).collect();
+        aom::encode(&ap, &[&a]).map_err(bad)
+    };
+    let (color, alpha) = rayon::join(color, alpha);
     mux_alpha(&color?, &alpha?, w as u32, h as u32, icc, (1, 13, 1, 1))
 }
 

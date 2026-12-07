@@ -32,13 +32,10 @@ PRESETS_PATH = os.path.join(APP_DIR, "fae_presets.json")   # the user's tool pre
 ENCODERS_DIR = os.path.join(APP_DIR, "encoders")
 _EXE = ".exe" if sys.platform.startswith("win") else ""
 CJPEGLI = os.path.join(ENCODERS_DIR, "cjpegli" + _EXE)
-SVTAV1 = os.path.join(ENCODERS_DIR, "SvtAv1EncApp" + _EXE)
 JPEG_Q_DEFAULT = 90
 JPEG_D_DEFAULT = 1.0
-AVIF_CRF_DEFAULT = 25.0
-AVIF_PRESET_DEFAULT = 4
-AOM_Q_DEFAULT = 80                # Pillow/libavif quality 0..100
-AOM_SPEED_DEFAULT = 6             # Pillow/libavif speed 0 (slowest) .. 10
+AVIF_Q_DEFAULT = 80               # libavif's quality 0..100 (100 best); aom's cq-level = (100 - q) * 63 / 100
+AVIF_SPEED_DEFAULT = 6            # aom's cpu-used 0 (slowest) .. 9
 WEBP_Q_DEFAULT = 90
 FORMATS = ("WEBP", "PNG", "JPEG", "AVIF")
 EXTS = {"WEBP": ".webp", "PNG": ".png", "JPEG": ".jpg", "AVIF": ".avif"}

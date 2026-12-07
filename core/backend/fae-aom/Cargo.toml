@@ -1,0 +1,16 @@
+[package]
+name = "fae-aom"
+version.workspace = true
+edition.workspace = true
+description = "libaom's AV1 encoder for Fae's AVIF output: built from source (CMake) and linked statically"
+links = "aom"
+build = "build.rs"
+
+[features]
+# libaom's assembly (needs nasm when building): several times faster. Without it libaom is built as plain C
+# (AOM_TARGET_CPU=generic): the same kind of output, much slower. build.bat turns it on when nasm is installed.
+asm = []
+
+[build-dependencies]
+cmake = "0.1.54"
+cc = "1"
