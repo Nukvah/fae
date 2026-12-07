@@ -67,17 +67,11 @@
 #splash.gone { opacity: 0; pointer-events: none; }
 /* the splash window shows the progress (startup.js): here only a plain cover until the first frames */
 #splash.external > * { display: none; }
-/* water caustics (caustics.js) behind the splash's logo and bar, and in the veils behind the search and
-   Filters; fades in once its first frame is drawn, never takes a click (the veils close on one) */
-canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none;
-  transition: opacity 1s ease-in; }
-/* a window with the waves closing (Caustics.hide): its box goes at once, the veil and the waves fade out
-   in .2 s, then the window hides; clicks already go through to the app */
+/* a window with a veil closing (Popup.hide): its box goes at once, the veil fades out in .2 s, then the
+   window hides; clicks already go through to the app */
 #cmdPal.closing, #filterPop.closing, #batchPop.closing { pointer-events: none; }
 #cmdPal.closing > :not(.cpal-veil), #filterPop.closing > :not(.fp-veil), #batchPop.closing > :not(.cpal-veil) { display: none; }
 .closing > .cpal-veil, .closing > .fp-veil { opacity: 0; transition: opacity .2s ease-out; }
-canvas.fx.on { opacity: 1; }
-#splash > :not(canvas) { position: relative; }
 #splash img { width: 72px; height: 72px; }
 #splash .bar { width: 180px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .05); overflow: hidden; }
 #splash .bar i { display: block; height: 100%; width: 0; background: var(--grad); border-radius: 2px; transition: width .15s; }
