@@ -26,7 +26,9 @@ kamadak-exif = "0.6"
 # geometry / resampling (B2): rows in parallel
 rayon = "1"
 # HEIC: libheif loaded at run time (heif.rs)
-libloading = "0.9"
+# HEIC / HEIF (heif.rs): zune-heic, heic-rs for the 10-bit files zune-heic refuses; both pure Rust
+zune-heic = "0.5.1"
+heic-rs = "0.1.5"
 # encoders (B4, encode.rs): libwebp 1.6 (the version Pillow's wheels ship: the same WebP bytes), built by cc;
 # zlib-rs for PNG (zlib-ng's algorithms, as Pillow's wheels; pure Rust)
 libwebp-sys = "0.14.4"

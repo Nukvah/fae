@@ -36,7 +36,6 @@ pub use jpegli;
 use serde_json::Value;
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 /// Where the back end keeps its files (the shell decides: next to the app, or a test folder).
 #[derive(Clone, Debug)]
@@ -45,8 +44,6 @@ pub struct Config {
     pub settings: PathBuf,
     /// fae_presets.json (the tool presets and edit presets)
     pub presets: PathBuf,
-    /// where libheif (+ libde265) are, for HEIC; None: HEIC can't be opened
-    pub heif_dir: Option<PathBuf>,
     /// the external encoders' folder (B4; none used now: jpegli and libaom are built in); None: none
     pub encoders_dir: Option<PathBuf>,
     /// the GPU core is off for the session (--no-gpu / FAE_NO_GPU; B5): Process and the encoded compare
@@ -139,8 +136,6 @@ const DONE: &[Wave] = &[Wave::B0, Wave::B1, Wave::B2, Wave::B3, Wave::B4, Wave::
 
 pub struct Backend {
     cfg: Config,
-    /// libheif, loaded on the first HEIC file (Err: why it can't be)
-    heif: OnceLock<Result<heif::Lib, String>>,
     /// the stage: opened images, previews, the current stage image (B3)
     stage: stage::Stage,
     /// the external encoders' runs: encoded-compare requests and their cancellation (B4)
@@ -192,7 +187,6 @@ impl Backend {
         let no_gpu = cfg.no_gpu || std::env::var_os("FAE_NO_GPU").is_some_and(|v| !v.is_empty());
         Backend {
             cfg,
-            heif: OnceLock::new(),
             stage: stage::Stage::default(),
             runner: run::Runner::new(),
             cores: render::Cores::new(no_gpu),
@@ -210,22 +204,12 @@ impl Backend {
         self
     }
 
-    /// libheif, loaded on first use.
-    pub fn heif(&self) -> Result<&heif::Lib, Error> {
-        let r = self.heif.get_or_init(|| match &self.cfg.heif_dir {
-            Some(d) => heif::Lib::load(d).map_err(|e| e.message),
-            None => Err("HEIC: no libheif folder given".into()),
-        });
-        r.as_ref().map_err(|m| Error::new(ErrorKind::Failed, m.clone()))
-    }
-
     /// Open an image file: upright 8-bit RGB / RGBA + its ICC profile (decode.rs). Kind Unknown for a
     /// format the back end doesn't open yet (the shell opens it itself).
     pub fn decode_file(&self, path: &Path) -> Result<decode::Image, Error> {
         let data = std::fs::read(path).map_err(|e| Error::new(ErrorKind::Io, format!("{}: {e}", path.display())))?;
         let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
-        let heif = if decode::sniff(&data, &ext) == Some("heif") { Some(self.heif()?) } else { None };
-        decode::decode(&data, &ext, heif)
+        decode::decode(&data, &ext)
     }
 
     /// The file list's thumbnail of an image file (B2): JPEG bytes, at most `max` × `max` pixels (as
@@ -233,8 +217,7 @@ impl Backend {
     pub fn thumb_file(&self, path: &Path, max: u32) -> Result<Vec<u8>, Error> {
         let data = std::fs::read(path).map_err(|e| Error::new(ErrorKind::Io, format!("{}: {e}", path.display())))?;
         let ext = path.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
-        let heif = if decode::sniff(&data, &ext) == Some("heif") { Some(self.heif()?) } else { None };
-        let img = decode::decode_draft(&data, &ext, heif, Some((max, max)))?;
+        let img = decode::decode_draft(&data, &ext, Some((max, max)))?;
         let t = thumb::thumbnail(img.into(), (max as usize, max as usize));
         thumb::encode_jpeg(&t, 82)
     }
@@ -400,7 +383,7 @@ impl Backend {
                 self.runner.check(Some(req))?;
                 // the encoded file's own alpha (JPEG: none, the white it was written on)
                 let ext = encode::ext(fmt).trim_start_matches('.');
-                let d = decode::decode(&e.data, ext, None)?;
+                let d = decode::decode(&e.data, ext)?;
                 let dec = px::Px::from_vec(d.w as usize, d.h as usize, d.channels as usize, d.px);
                 cache = Some((key, Lossy { dec, bytes: e.data.len(), encoder: e.encoder, used: e.used, ms }));
             }
@@ -498,7 +481,7 @@ mod tests {
     #[test]
     fn settings_and_presets() {
         let d = tmp("sp");
-        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), heif_dir: None, encoders_dir: None, no_gpu: true, ui_dir: None });
+        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), encoders_dir: None, no_gpu: true, ui_dir: None });
         assert_eq!(b.call("get_settings", &[]).unwrap(), json!({}));
         let s = json!({"fmt": "PNG", "secs": ["adjust", "f_sc"], "jpeg_d": 1.25, "name": "Mirelle ✓"});
         assert_eq!(b.call("save_settings", &[s.clone()]).unwrap(), json!(true));
@@ -518,7 +501,7 @@ mod tests {
         assert_eq!(b.call("get_settings", &[]).unwrap(), json!({}));
         // errors
         assert_eq!(b.call("save_settings", &[]).unwrap_err().kind, ErrorKind::BadArgs);
-        assert_eq!(b.call("encoder_info", &[]).unwrap(), json!({"jpegli": false, "avif": true, "aom": aom::version()}));
+        assert_eq!(b.call("encoder_info", &[]).unwrap(), json!({"jpegli": true, "avif": true, "aom": aom::version()}));
         assert_eq!(b.call("process", &[]).unwrap_err().kind, ErrorKind::BadArgs);
         assert_eq!(b.call("process", &[json!([])]).unwrap(), json!([]));
         let r = b.call("process", &[json!([{"path": "no/such/file.png"}])]).unwrap();
@@ -540,7 +523,7 @@ mod tests {
     #[test]
     fn process_cancel_mid_batch() {
         let d = tmp("pc");
-        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), heif_dir: None, encoders_dir: None, no_gpu: true, ui_dir: None });
+        let b = Backend::new(Config { settings: d.join("s.json"), presets: d.join("p.json"), encoders_dir: None, no_gpu: true, ui_dir: None });
         let img = px::Px::from_vec(8, 8, 3, (0..192).map(|i| i as u8).collect());
         let jobs: Vec<Value> = (0..4)
             .map(|i| {

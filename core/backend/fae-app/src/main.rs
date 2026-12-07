@@ -24,7 +24,6 @@ fn main() {
     let b = Arc::new(backend::Backend::new(backend::Config {
         settings: dirs.settings(),
         presets: dirs.presets(),
-        heif_dir: dirs.heif(),
         encoders_dir: Some(dirs.encoders()),
         no_gpu: opts.no_gpu,
         ui_dir: Some(dirs.ui()),

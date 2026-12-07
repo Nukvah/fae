@@ -6,7 +6,7 @@
 //! - PNG: the png crate (palette, low bit depths and tRNS expanded, 16 bits → the high byte, as Pillow's
 //!   raw modes do; **16-bit grey is scaled the same way** — Pillow clipped it, so such files opened white);
 //! - WebP: image-webp; GIF: the first frame; TIFF, BMP, PNM, TGA: the image crate; ICO: the largest entry;
-//! - JPEG XL: jxl-oxide; HEIC / HEIF: libheif (heif.rs, loaded at run time);
+//! - JPEG XL: jxl-oxide; HEIC / HEIF: zune-heic, heic-rs for 10-bit (heif.rs);
 //! - AVIF: not here yet → [`Error`] kind Unknown: the shell opens it itself (Pillow) until B4.
 
 use crate::{heif, Error, ErrorKind};
@@ -71,15 +71,15 @@ pub fn sniff(data: &[u8], ext: &str) -> Option<&'static str> {
     }
 }
 
-/// Open `data` (a file's bytes; `ext` = its extension without the dot). `heif` = libheif, when loaded.
-pub fn decode(data: &[u8], ext: &str, heif: Option<&heif::Lib>) -> Result<Image, Error> {
-    decode_draft(data, ext, heif, None)
+/// Open `data` (a file's bytes; `ext` = its extension without the dot).
+pub fn decode(data: &[u8], ext: &str) -> Result<Image, Error> {
+    decode_draft(data, ext, None)
 }
 
 /// [`decode`], with Pillow's `draft(mode, size)` for JPEG (B2, file-list thumbnails): decoded at 1/2,
 /// 1/4 or 1/8 by libjpeg's DCT scaling, the largest step that keeps both sides at least `size`.
 /// Other formats decode at full size (Pillow's draft does nothing for them).
-pub fn decode_draft(data: &[u8], ext: &str, heif: Option<&heif::Lib>, draft: Option<(u32, u32)>) -> Result<Image, Error> {
+pub fn decode_draft(data: &[u8], ext: &str, draft: Option<(u32, u32)>) -> Result<Image, Error> {
     let format = sniff(data, ext).ok_or_else(|| unsupported("unknown image format"))?;
     let (mut img, exif) = match format {
         "jpeg" => jpeg(data, draft)?,
@@ -92,11 +92,8 @@ pub fn decode_draft(data: &[u8], ext: &str, heif: Option<&heif::Lib>, draft: Opt
         "tga" => (via_image(data, image::ImageFormat::Tga, "tga")?, None),
         "ico" => (ico(data)?, None),
         "jxl" => (jxl(data)?, None),
-        // libheif applies the file's rotation / mirroring itself (pillow-heif then leaves no EXIF orientation)
-        "heif" => match heif {
-            Some(h) => (h.decode(data)?, None),
-            None => return Err(unsupported("HEIC: libheif not loaded")),
-        },
+        // the decoder applies the file's rotation / mirroring itself (no EXIF orientation left to apply)
+        "heif" => (heif::decode(data)?, None),
         // the rotation / mirroring boxes as an orientation, as Pillow's AVIF plugin reports them (B4)
         "avif" => {
             let (mut im, o) = crate::avifdec::decode(data)?;

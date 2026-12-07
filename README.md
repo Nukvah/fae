@@ -28,9 +28,8 @@ Needs Windows 10/11 (WebView2 is part of Windows). Settings and presets are save
 ## Building
 
 ```
-pip install -r requirements.txt
 build.bat                  # -> dist\Fae\Fae.exe
 ```
 
-Needs Rust from https://rustup.rs (MSVC build tools) and Python 3.10+. Encoders, command-line options,
+Needs Rust from https://rustup.rs (MSVC build tools), CMake and Perl (they build libaom). Encoders, command-line options,
 tests and how the cores work: [docs/development.md](docs/development.md).
