@@ -412,7 +412,7 @@ const Crop = (() => {
     g.fillRect(x0 + sw / 2 - E / 2, y0 - T, E, T); g.fillRect(x0 + sw / 2 - E / 2, y0 + sh, E, T);
     g.fillRect(x0 - T, y0 + sh / 2 - E / 2, T, E); g.fillRect(x0 + sw, y0 + sh / 2 - E / 2, T, E);
     // labels
-    g.font = '500 11px Inter, "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '500 11px "Open Sans", "Segoe UI", system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const pill = (txt, cx, cy) => {
       const tw = g.measureText(txt).width + 14;
       g.fillStyle = 'rgba(20,22,25,.82)'; g.beginPath();

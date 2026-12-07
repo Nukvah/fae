@@ -1,12 +1,12 @@
-/* Inter (variable: weight 100-900 + optical size), bundled in ui/fonts so it works offline and in the build.
-   SIL Open Font License 1.1, see fonts/OFL.txt. Latin + Latin Extended (accented file names). */
-@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: block;
-  src: url(fonts/inter-latin.woff2) format("woff2");
+/* Open Sans (variable: weight 300-800), the UI font of the design manual, bundled in ui/fonts so it works offline and
+   in the build. SIL Open Font License 1.1, see fonts/OFL-OpenSans.txt. Latin + Latin Extended (accented file names). */
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 300 800; font-display: block;
+  src: url(fonts/open-sans-latin.woff2) format("woff2");
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
-@font-face { font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: block;
-  src: url(fonts/inter-latin-ext.woff2) format("woff2");
+@font-face { font-family: "Open Sans"; font-style: normal; font-weight: 300 800; font-display: block;
+  src: url(fonts/open-sans-latin-ext.woff2) format("woff2");
   unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF; }
-/* JetBrains Mono (variable: weight 100-800), the UI's monospace (values, kbd, size readouts). Bundled like Inter.
+/* JetBrains Mono (variable: weight 100-800), the UI's monospace (values, kbd, size readouts). Bundled like Open Sans.
    SIL Open Font License 1.1, see fonts/OFL-JetBrainsMono.txt. Latin + Latin Extended. */
 @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: block;
   src: url(fonts/jetbrains-mono-latin.woff2) format("woff2");
@@ -39,7 +39,7 @@
   --green: #5fd08a;
   --blue: #6aa8ff;
   --radius: 8px;
-  --font: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font: "Open Sans", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
 }
 
@@ -498,26 +498,35 @@ input[type=range]:hover::-webkit-slider-thumb { background: #fff; transform: sca
 .field.grad input[type=range]::-webkit-slider-thumb { width: 6px; height: 16px; border-radius: 2px; margin-top: -4px;
   background: #f8f8fb; box-shadow: 0 0 0 1px rgba(14, 14, 17, .7), 0 1px 3px rgba(14, 14, 17, .6); }
 .field.fsel { grid-template-columns: 140px 1fr; }
-/* ---------- shared slider (standard): track with Gradient 1 fill, white capsule thumb ---------- */
-.sl { position: relative; height: 20px; min-width: 0; }
-.sl .trk { position: absolute; left: 0; right: 0; top: 8px; height: 4px; border-radius: 2px; pointer-events: none;
-  background: linear-gradient(90deg, var(--sl-base) 0 var(--a, 0%), transparent var(--a, 0%) var(--b, 0%), var(--sl-base) var(--b, 0%) 100%), var(--sl-fill); }
-.sl .tick { position: absolute; top: 5px; width: 2px; height: 10px; margin-left: -1px; border-radius: 1px;
-  background: rgba(230, 230, 230, .3); display: none; pointer-events: none; }
-.field.bip .sl .tick { display: block; }
-.sl input[type=range] { position: absolute; left: 0; top: 0; width: 100%; height: 20px; margin: 0; cursor: pointer; }
+/* ---------- the standard slider (design manual 02; one unit of the manual = one CSS pixel) ----------
+   A 36 px row: the name (11 px #CCC) and the value box on top, the track below. The track is 3 px #171717 with a
+   1 px highlight under it, no fill. The knob is a 9 px #919191 disc with a 1.5 px shade around it; hover adds a
+   4 px halo and a darker centre, a press turns it #E64545. A triangle marks the neutral value, stepped sliders show
+   a stop at each position. The knob travels 4.5 px in from the track ends, so it never overhangs. */
+.sl { position: relative; height: 9px; min-width: 0; }
+.sl .trk { position: absolute; left: 0; right: 0; top: 3px; height: 3px; border-radius: 1.5px; pointer-events: none;
+  background: #171717; box-shadow: 0 1px 0 rgba(255, 255, 255, .04); }
+.sl .mid, .sl .stop { position: absolute; display: block; pointer-events: none; overflow: visible;
+  left: calc(4.5px + (100% - 9px) * var(--p, 0)); }
+.sl .mid { top: -1.6px; margin-left: -2.6px; }
+.sl .mid path { fill: #171717; }
+.sl .mid .hl, .sl .stop .hl { fill: rgba(255, 255, 255, .04); }
+.sl .stop { top: .5px; margin-left: -4px; line-height: 0; }
+.sl .stop svg { display: block; overflow: visible; }
+.sl .stop .d { fill: #171717; }
+.sl .stop .c { fill: #B3B3B3; }
+.sl input[type=range] { position: absolute; left: 0; top: 0; width: 100%; height: 9px; margin: 0; padding: 0; cursor: pointer;
+  background: transparent; }
 .sl input[type=range]:focus { outline: none; }
-.sl input[type=range]::-webkit-slider-runnable-track { height: 20px; background: transparent; border: none; }
-.sl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 12px; border-radius: 6px;
-  margin-top: 4px; border: none; background: #fff; transform: none;
-  box-shadow: 0 1px 3px rgba(14, 14, 17, .55), 0 0 0 1px rgba(37, 37, 40, .35); transition: box-shadow .12s, transform .12s; }
-.sl input[type=range]:hover::-webkit-slider-thumb { background: #fff; transform: none;
-  box-shadow: 0 1px 3px rgba(14, 14, 17, .55), 0 0 0 4px rgba(255, 255, 255, .08); }
-.sl input[type=range]:active::-webkit-slider-thumb { transform: scale(1.08);
-  box-shadow: 0 1px 3px rgba(14, 14, 17, .55), 0 0 0 6px rgba(255, 255, 255, .11); }
-.sl input[type=range]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px #232326, 0 0 0 4px #d4d4d8; }
-.island.off .sl { --sl-base: #434346; --sl-fill: linear-gradient(90deg, #5d5d63, #9b9b9e); }
-.island.off .sl input[type=range]::-webkit-slider-thumb { background: #b5b5b8; }
+.sl input[type=range]::-webkit-slider-runnable-track { height: 9px; background: transparent; border: none; }
+.sl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; margin-top: 0; border: none;
+  border-radius: 50%; background: #919191; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .1); transform: none; transition: none; }
+.sl input[type=range]:hover::-webkit-slider-thumb, .sl input[type=range]:focus-visible::-webkit-slider-thumb {
+  background: radial-gradient(circle, #747474 2.5px, #919191 2.5px);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .28), 0 0 0 4px rgba(0, 0, 0, .15); }
+.sl input[type=range]:active::-webkit-slider-thumb {
+  background: radial-gradient(circle, #A13030 2.5px, #E64545 2.5px);
+  box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .36), 0 0 0 4.5px rgba(0, 0, 0, .25); }
 .field.fsel select { width: 100%; min-width: 0; }
 
 .seg { display: flex; background: #232326; border: 1px solid var(--line2); border-radius: 6px; padding: 2px; gap: 2px; }
@@ -1008,24 +1017,26 @@ body.no-dock #toolPills { display: none; }
 .cpal-foot { display: flex; gap: 16px; padding: 8px 16px; border-top: 1px solid rgba(255, 255, 255, .08); font-size: 11.5px; color: var(--muted); }
 .cpal-foot .grow { flex: 1; }
 
-/* sliders (direction A's note): the name and value on one line, a long track below that runs the full
-   width of the island. The value is plain text, still editable: click to type, drag or scroll to change;
-   a box only while typing */
+/* slider rows (design manual): name and value box on one line, the track below; 36 px from row to row */
 .field:not(.wheel):not(.grad):not(.fsel) { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lab num" "sl sl";
-  row-gap: 2px; column-gap: 10px; margin: 4px 0 8px; }
+  grid-template-rows: 17px 9px; row-gap: 4px; column-gap: 10px; margin: 0; padding: 4px 0 2px; }
 .field:not(.wheel):not(.grad):not(.fsel) > label { grid-area: lab; }
 .field:not(.wheel):not(.grad):not(.fsel) > .sl { grid-area: sl; }
 .field:not(.wheel):not(.grad):not(.fsel) > input[type=number],
-.field:not(.wheel):not(.grad):not(.fsel) > .numw { grid-area: num; width: 72px; justify-self: end; }
-.field input[type=number] { background: transparent; border-color: transparent; padding: 1px 2px; text-align: right; color: #e6e6e6; }
-.field input[type=number]:hover { background: rgba(255, 255, 255, .05); }
-.field.chg input[type=number] { border-color: transparent; color: #fff; }
-.field input[type=number]:focus { background: #18181a; border-color: #8e8e95; color: #fff; text-align: left; padding: 1px 6px; }
-.field .numw input[type=number] { padding-right: 16px; }
-.field .numw::after { right: 2px; }
-/* the thumb: a white upright capsule, as in direction A */
-.sl input[type=range]::-webkit-slider-thumb { width: 10px; height: 18px; border-radius: 5px; background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, .5); margin-top: 1px; }
+.field:not(.wheel):not(.grad):not(.fsel) > .numw { grid-area: num; justify-self: end; }
+.field label { font-size: 11px; line-height: 17px; color: #CCCCCC; }
+.field.chg label { color: #CCCCCC; }
+.field label .cdot { display: none !important; }
+/* the value box: #1F1F1F, a 1 px near-black edge, white figures; still editable (click to type, drag or scroll) */
+.field input[type=number] { box-sizing: border-box; height: 17px; min-width: 37px; width: 37px; field-sizing: content;
+  padding: 0 4px; border: 1px solid rgba(0, 0, 0, .8); border-radius: 1.5px; background: #1F1F1F; color: #fff;
+  font: 11px/15px var(--font); font-variant-numeric: tabular-nums; text-align: right; }
+.field input[type=number]:hover { background: #1F1F1F; border-color: #000; }
+.field.chg input[type=number] { border-color: rgba(0, 0, 0, .8); color: #fff; }
+.field input[type=number]:focus { background: #1F1F1F; border-color: #5C6066; color: #fff; text-align: right; padding: 0 4px; }
+.field .numw input[type=number] { min-width: 47px; padding-right: 15px; }
+.field .numw input[type=number]:focus { padding-right: 15px; }
+.field .numw::after { right: 4px; font-size: 10px; color: #9A9AA2; }
 #topbar, #statusbar { background: #1c1c1f; }
 
 /* one look for the floating boxes (direction E): Filters and Edit presets match the search,
@@ -1070,3 +1081,126 @@ body.frameless #topbar { padding-right: 0; }
 #hud, #modeChip, .pill, #toolPills, .fp-box, #chainPop, .cp-menu, .cpal-box, .tb-pop, #islMenu, #fileMenu, .fp-ghost,
 .enc-pop, #presetPop, #presetChip, .cmp-label, #sizeChip, #cmpHandle, .glass-pill {
   --muted: #b8b8be; --dim: #96969d; }
+
+/* =====================================================================================================
+   Design manual 02: the right panel is one flat #28282E surface; its sections (histogram, every tool,
+   export) run edge to edge, split by 1 px #0D0D0D lines, no islands. Shapes and sizes follow the manual
+   1:1 (one unit = one CSS pixel), so they sit on whole pixels at 100 % scaling. Text: Open Sans,
+   11 px #CCC for names, 12.5 px white for section titles.
+   ===================================================================================================== */
+:root { --sec: #28282E; --delim: #0D0D0D; --knob: #919191; --on: #E64545; }
+#panel { background: var(--sec); border-left: 1px solid var(--delim); }
+#panel .scroll { padding: 0; gap: 0; -webkit-mask-image: none; mask-image: none; }
+.reorder-space { margin: 0; }
+/* a section: no frame, no shadow, a line under it */
+#panel .island { background: var(--sec); border: none; border-bottom: 1px solid var(--delim); border-radius: 0; box-shadow: none;
+  padding: 0; transition: none; }
+#panel .island.off { background: var(--sec); }
+/* the head: 31 px, no line under it, then 5 px before the first row; folded, the row is 35 px (36 with the section's line) */
+#panel .island .card-head.isl-head { height: 31px; margin: 0; padding: 0 6px 0 5px; gap: 8px; border-bottom: none;
+  font: 12.5px/17px var(--font); text-transform: none; letter-spacing: 0; color: #fff; }
+#panel .island.collapsed .card-head.isl-head { height: 35px; margin: 0; border-bottom: none; }
+#panel .island.collapsed { padding: 0; }
+.isl-head .isl-title { font-size: 12.5px; font-weight: 400; color: #fff; }
+.island.off .isl-title, .island.off .tabs { color: #9A9AA2; }
+/* the body: 8 px from the panel's sides (the tracks' ends), 5 px under the head, 6 px over the next line */
+#panel .island .isl-body { padding: 5px 8px 6px; }
+#panel .island .isl-body > :first-child { margin-top: 0; }
+/* the drag grip: a 12 x 18 tile, dark dots; hover lights the dots on a soft tile */
+.isl-grip { width: 12px; height: 18px; margin: 0; border-radius: 4px; color: inherit; display: block; line-height: 0; }
+.isl-grip svg { display: block; width: 12px; height: 18px; fill: none; }
+.isl-grip circle { fill: var(--delim); }
+.isl-grip .hl { fill: rgba(255, 255, 255, .04); }
+.isl-grip:hover { background: rgba(179, 179, 179, .1); }
+.isl-grip:hover circle { fill: #B3B3B3; }
+.isl-grip:hover .hl { fill: none; }
+/* its place in the chain: plain figures, no badge */
+.isl-num, .island:not(.collapsed) .isl-num, .island.off .isl-num { min-width: 0; height: auto; padding: 0; border: none; border-radius: 0;
+  background: none; color: #9A9AA2; font: 11px/17px var(--font); }
+/* the switch: 24 x 14 #171717, 8 px knob #999 (off, left) / #E64545 (on, right) with a 1 px shade; hover darkens its centre */
+.isw span::after, .toggle .tg::after { box-shadow: 0 0 0 1px rgba(0, 0, 0, .1); transition: none; }
+.isw span::before, .toggle .tg::before { transition: none; }
+.toggle { font-size: 11px; color: #CCCCCC; }
+/* head buttons: flat icons */
+.isl-x .c { fill: none; stroke: none; }
+.isl-x:hover .c { fill: rgba(230, 69, 69, .22); stroke: none; }
+.isl-x .x { stroke: #9A9AA2; }
+.isl-x:hover .x { stroke: #fff; }
+.isl-chev, .rst { color: #9A9AA2; }
+.isl-chev:hover, .rst:hover { color: #fff; background: rgba(255, 255, 255, .06); }
+.isl-preset { height: 20px; border-radius: 2px; background: #1F1F1F; border: 1px solid rgba(0, 0, 0, .8); color: #CCCCCC; font: 11px var(--font); }
+.isl-preset:hover, .isl-preset.open { background: #1F1F1F; border-color: #000; color: #fff; }
+.isl-tag { background: #5C6066; color: #fff; }
+/* boxes inside the sections: the value box's look */
+#panel .island input[type=number], #panel .island select, #panel .island .seg, #panel .island .tabs, #panel .island .rzchip,
+.film-pick, .process .seg, .enc-chip, .enc-cmp, .ex-all {
+  background: #1F1F1F; border: 1px solid rgba(0, 0, 0, .8); border-radius: 2px; box-shadow: none; }
+#panel .island .seg button.on, #panel .island .tabs button.on, .process .seg button.on { background: #3A3A40; color: #fff; box-shadow: none; }
+#panel .island .seg button, #panel .island .tabs button, .process .seg button { border-radius: 1px; }
+.film-pick { height: 21px; font-size: 11px; }
+.film-pick:hover, .film-pick.open { background: #1F1F1F; border-color: #000; }
+#panel .island .tool { background: #1F1F1F; border: 1px solid rgba(0, 0, 0, .8); border-radius: 2px; }
+#panel .island .tool.on { background: #3A3A40; border-color: #000; }
+#curve, .curvecv { border-radius: 2px; background: #1F1F1F; }
+.fhead { font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #9A9AA2; margin: 6px 0 2px; }
+.fsep { height: 0; background: none; margin: 3px 0; }
+.field.fsel { margin: 4px 0; }
+.hint, #rzInfo, #geomInfo, .curve-foot { font-size: 11px; color: #9A9AA2; }
+/* histogram and export: the panel's top and bottom sections, flat like the rest */
+.histo-block { background: var(--sec); border-bottom: 1px solid var(--delim); box-shadow: none; padding: 0 8px 8px; }
+.histo-block .card-head { height: 31px; margin: 0 -8px 4px; padding: 0 8px; border-bottom: none;
+  font: 12.5px/17px var(--font); text-transform: none; letter-spacing: 0; color: #fff; }
+.histo-block .card-head .mono { color: #9A9AA2; }
+#histo { border-radius: 2px; background: #1F1F1F; }
+.process { background: var(--sec); border-top: 1px solid var(--delim); box-shadow: none; padding: 8px; gap: 8px; }
+.process .primary { height: 34px; border-radius: 2px; box-shadow: none; font-size: 12.5px; font-weight: 600; }
+.ex-all { height: 34px; color: #CCCCCC; }
+.ex-foot #outInfo { color: #9A9AA2; }
+.progress { top: -1px; height: 2px; background: var(--delim); }
+.progress div { background: var(--on); }
+/* the reorder drop line: the knob's red */
+.drop-line { height: 1px; left: 0; right: 0; background: var(--on); box-shadow: none; }
+.drop-line::before, .drop-line::after { display: none; }
+.island.dragging { background: #2E2E35; border-color: var(--delim); box-shadow: 0 10px 24px rgba(0, 0, 0, .45); transform: translateY(var(--dy, 0)); }
+
+/* window frame around the panel: title bar, image list and status bar in the manual's greys, 1 px #0D0D0D seams */
+#topbar, #statusbar { background: #202024; }
+#topbar { border-bottom: 1px solid var(--delim); }
+#statusbar { border-top: 1px solid var(--delim); font-size: 11px; }
+#sidebar { background: #1F1F23; border-right: 1px solid var(--delim); }
+#viewport { background-color: #141416; }
+#fileList li { border-radius: 2px; background: transparent; border-color: transparent; box-shadow: none; }
+#fileList li:hover { background: #25252A; border-color: transparent; }
+#fileList li.cur { background: var(--sec); border-color: transparent; }
+#fileList .nm { font-size: 11px; color: #CCCCCC; }
+#fileList li.cur .nm { color: #fff; }
+#fileList .b-edit { width: 4px; height: 4px; background: var(--on); }
+#fileList img { border-radius: 2px; }
+.side-head .label { font-size: 11px; text-transform: none; letter-spacing: 0; color: #9A9AA2; }
+/* the tool dock: a flat #28282E strip with the knob-red dot on tools that do something */
+#toolPills { background: var(--sec); border: 1px solid var(--delim); border-radius: 4px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  -webkit-backdrop-filter: none; backdrop-filter: none; }
+#toolPills .pill { border-radius: 2px; }
+#toolPills .pill:hover { background: rgba(255, 255, 255, .05); border-color: transparent; }
+#toolPills .pill.on { background: #3A3A40; border-color: transparent; }
+#toolPills .pill .pl { font-size: 11px; }
+.pill i, .pill.on.active i { width: 4px; height: 4px; background: var(--on); }
+.pill.bypass i, .pill.on.bypass i { background: transparent; box-shadow: inset 0 0 0 1px var(--on); }
+.dock-sep { background: var(--delim); }
+/* floating boxes (encoder settings, presets, menus, search, Filters, Edit presets): solid #28282E cards with a
+   1 px #0D0D0D edge and 4 px corners, like the manual's switch card; nothing shows through */
+.enc-pop, #presetPop, .tb-pop, #islMenu, #fileMenu, .cp-menu, .cpal-box, .fp-box, #chainPop, #hud, #modeChip, .cmp-label, #sizeChip {
+  background: var(--sec); border: 1px solid var(--delim); border-radius: 4px; box-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+  -webkit-backdrop-filter: none; backdrop-filter: none; --muted: #9A9AA2; --dim: #85858C; }
+.enc-head { font-size: 12.5px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #fff; }
+.enc-pop .field input[type=number] { background: #1F1F1F; }
+.tb-item:hover:not(:disabled), .tb-item:focus-visible, #islMenu button:hover:not([disabled]), #fileMenu button:hover,
+.cp-menu button:hover, .cpal-row.sel { background: #3A3A40; }
+#panel button.wide { background: #1F1F1F; border: 1px solid rgba(0, 0, 0, .8); border-radius: 2px; font-size: 11px; color: #CCCCCC; }
+#panel button.wide:hover { border-color: #000; color: #fff; }
+.rz-label { font-size: 11px; text-transform: none; letter-spacing: 0; color: #9A9AA2; }
+/* sharp text (ClearType): Chromium draws subpixel text only into opaque layers, and every scrolling list is its own
+   layer, so each one gets the solid colour of the surface it sits on (a transparent scroller = greyscale, softer text) */
+#panel .scroll { background-color: var(--sec); }
+#fileList { background-color: #1F1F23; }
+.fp-tiles, .pp-list, .cp-grid, .keys, .cpal-list { background-color: var(--sec); }

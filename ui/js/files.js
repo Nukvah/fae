@@ -49,6 +49,9 @@ function pasteEdits() {
   const geomChanged = JSON.stringify(newGeom) !== JSON.stringify(S.geom);
   S.geom = newGeom;
   if (geomChanged) for (const t of ['black', 'gray', 'white']) if (S.edit[t]) S.edit[t].pos = null;
+  // the pasted tools' sections open (the ones already open stay)
+  const st = secState(), open = S.prefs.secs || [];
+  S.prefs.secs = [...open, ...SECS.filter(s => st[s] && !open.includes(s))]; savePrefsSoon();
   syncPanel(); editChanged(); commit();
   if (geomChanged) { S.newFile = true; requestStage(true); }
   else if (stageChanged) requestStage(true);

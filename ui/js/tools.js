@@ -147,6 +147,11 @@ function deleteSec(sec) {
   S.prefs.secs = (S.prefs.secs || []).filter(x => x !== sec);
   savePrefsSoon(); commit(); syncPanel();
 }
+/* the drag grip of the design manual: a 12 x 18 tile, 2 x 3 dots of 2 px (4 px apart across, 5 px down), each with a
+   faint highlight 0.7 px under it */
+const GRIP_SVG = '<svg viewBox="0 0 12 18" width="12" height="18" aria-hidden="true">'
+  + [4, 9, 14].map(y => [4, 8].map(x => `<circle class="hl" cx="${x}" cy="${y + 0.7}" r="1"/>`).join('')).join('')
+  + [4, 9, 14].map(y => [4, 8].map(x => `<circle cx="${x}" cy="${y}" r="1"/>`).join('')).join('') + '</svg>';
 const ISL_X = '<svg class="xbtn" viewBox="0 0 20 20"><circle class="c" cx="10" cy="10" r="9.5"/><path class="x" d="M7 7l6 6M13 7l-6 6"/></svg>';
 function buildIslands() { document.querySelectorAll('#panel .card').forEach(buildIsland); }
 function buildIsland(card) {
@@ -174,8 +179,7 @@ function buildIsland(card) {
       `<label class="isw" title="On / off: off keeps the values but leaves them out"><input type="checkbox"><span></span></label>`);
     if (CHAIN_TOOLS.includes(sec))           // re-orderable: drag grip + its place in the chain
       head.insertAdjacentHTML('afterbegin', `<span class="isl-grip" title="Drag to reorder (the order the tools run in)">`
-        + `<svg viewBox="0 0 10 16"><circle cx="3" cy="3" r="1.3"/><circle cx="7" cy="3" r="1.3"/><circle cx="3" cy="8" r="1.3"/>`
-        + `<circle cx="7" cy="8" r="1.3"/><circle cx="3" cy="13" r="1.3"/><circle cx="7" cy="13" r="1.3"/></svg></span><span class="isl-num"></span>`);
+        + GRIP_SVG + `</span><span class="isl-num"></span>`);
     // the head's own buttons (reset all, clear) sit together on the right, before the X
     const tools = document.createElement('span');
     tools.className = 'isl-tools';
@@ -643,6 +647,7 @@ function switchTo(i) {
   if (i < 0 || i >= S.files.length || (i === S.cur && S.img)) return;
   if (S.cropMode && (typeof Crop !== "undefined")) Crop.exit(true);
   const prev = S.files[S.cur] ? chainOf(S.edit) : null;
+  if (S.files[S.cur]) S.files[S.cur].secs = [...(S.prefs.secs || [])];   // the open sections are the image's own
   storeCurrent();
   S.cur = i;
   const f = S.files[i];
@@ -654,6 +659,8 @@ function switchTo(i) {
     S.geom = defaultGeom();
     S.hist = []; S.fut = []; S.committed = snapshot();
   }
+  S.prefs.secs = f.secs ? [...f.secs] : openSecsFor();
+  savePrefsSoon();
   S.thr = { shadows: null, highlights: null, neutral: null };
   dropJpeg();
   const fromDrop = S.dropT && performance.now() - S.dropT < 10000;
@@ -664,6 +671,14 @@ function switchTo(i) {
   requestStage(true);
 }
 
+/* Open tool sections are per image (like the edit). An image shown for the first time (or after Paste edits
+   to…) opens the sections of the tools that do something on it; Resize and Color balance stay as they are,
+   since their settings carry over from image to image. */
+const CARRY_SECS = ['resize', 'color'];
+function openSecsFor() {
+  const st = secState();
+  return [...(S.prefs.secs || []).filter(s => CARRY_SECS.includes(s)), ...SECS.filter(s => !CARRY_SECS.includes(s) && st[s])];
+}
 function removeAt(i) {
   if (i < 0 || i >= S.files.length) return;
   if (i === S.cur) { removeCurrent(); return; }
@@ -683,6 +698,7 @@ function clearView() {
   if (S.cropMode && (typeof Crop !== "undefined")) Crop.exit(true);
   S.img = null; S.reqId++; canvas.style.display = 'none'; GV.hide(); dropJpeg(); updateCmp();
   S.edit = defaultEdit(); S.geom = defaultGeom(); S.hist = []; S.fut = []; S.committed = snapshot();
+  S.prefs.secs = (S.prefs.secs || []).filter(s => CARRY_SECS.includes(s)); savePrefsSoon();
   syncPanel(); editChanged(); updateMarkers(); $('#zoomLabel').textContent = '–';
   $('#zoomFit').classList.remove('on'); $('#zoom100').classList.remove('on');
 }

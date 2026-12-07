@@ -5,6 +5,14 @@
    Panel controls
    ====================================================================== */
 const FIELDS = [];
+/* Slider marks, the design manual's own shapes (one unit = one CSS pixel), drawn as SVG so they stay sharp:
+   MID_MARK the neutral / default value (a 4.8 x 4.5 triangle whose tip touches the track, with a faint
+   highlight 1 px under it), STOP_MARK a position of a stepped slider (a 7 px dark disc, 2 px light centre). */
+const MID_MARK = '<svg class="mid" viewBox="-2.6 -4.6 5.2 5.8" width="5.2" height="5.8" aria-hidden="true">'
+  + '<path class="hl" d="M.4,.8l2-3.5c.2-.3 0-.8-.4-.8H-2c-.4 0-.6.4-.4.8l2 3.5C-.2,1.1 .2,1.1 .4,.8z"/>'
+  + '<path d="M.4-.2l2-3.5c.2-.3 0-.8-.4-.8H-2c-.4 0-.6.4-.4.8l2 3.5C-.2,.1 .2,.1 .4-.2z"/></svg>';
+const STOP_MARK = '<svg viewBox="-4 -4 8 8.8" width="8" height="8.8" aria-hidden="true"><circle class="hl" cy=".8" r="3.5"/>'
+  + '<circle class="d" r="3.5"/><circle class="hl" cy="1" r="1"/><circle class="c" r="1"/></svg>';
 function makeField(parent, spec) {
   const { obj, key, label, min, max, step, dec } = spec;
   // where the value lives: S[obj], or spec.target() (an extra instance's values, see instances.js)
@@ -13,12 +21,18 @@ function makeField(parent, spec) {
   const row = document.createElement('div');
   row.className = spec.wheel ? 'field wheel' : spec.grad ? 'field grad' : 'field';
   const defTxt = spec.def == null ? '' : Number(spec.def).toFixed(dec);
-  // the standard slider (shared look): its own track (fill from the anchor) + centre tick, the input on top.
+  // the standard slider (design manual): a plain 3 px track, the neutral-value triangle, stops on stepped sliders,
+  // the input on top (its thumb is the knob).
   // spec.grad (gradient track) / spec.wheel (jog wheel) are kept for the alternative slider, not used now.
   const anchor = spec.wheel || spec.grad ? null : (spec.center ?? (smin < 0 && smax > 0 ? 0 : null));
+  // stepped sliders with few positions (e.g. an encoder preset 0-8) get a stop at every position (design manual:
+  // "multiple selection"); the thumb covers the one it sits on
+  const nSteps = Math.round((smax - smin) / step);
+  const stops = !spec.wheel && !spec.grad && (spec.stops ?? (dec === 0 && nSteps >= 2 && nSteps <= 12));
+  const stopsHtml = stops ? Array.from({ length: nSteps + 1 }, (_, i) => `<i class="stop" style="--p:${i / nSteps}">${STOP_MARK}</i>`).join('') : '';
   const ctl = spec.wheel ? `<canvas class="jog" title="Drag left/right (Shift fine, Ctrl coarse), double-click to reset"></canvas>`
             : spec.grad ? `<input type="range" min="${smin}" max="${smax}" step="${step}">`
-            : `<div class="sl"><div class="trk"></div><span class="tick"></span><input type="range" min="${smin}" max="${smax}" step="${step}" title="Double-click to reset"></div>`;
+            : `<div class="sl"><div class="trk"></div>${anchor != null ? MID_MARK : ''}${stopsHtml}<input type="range" min="${smin}" max="${smax}" step="${step}" title="Double-click to reset"></div>`;
   const numHtml = `<input type="number" min="${min}" max="${max}" step="${step}">`;
   if (anchor != null) row.classList.add('bip');
   row.innerHTML = `<label>${label}<i class="cdot"></i></label>${spec.wheel ? '' : ctl}`
@@ -31,7 +45,7 @@ function makeField(parent, spec) {
   if (spec.grad) rng.style.setProperty('--track', spec.grad);
   const trk = row.querySelector('.sl .trk');
   const pct = v => (clamp(v, smin, smax) - smin) / (smax - smin) * 100;
-  if (anchor != null) row.querySelector('.sl .tick').style.left = pct(anchor) + '%';
+  if (anchor != null) row.querySelector('.sl .mid').style.setProperty('--p', pct(anchor) / 100);
   const jog = spec.wheel ? makeJog(rng, () => (OBJ()[key] - (spec.def ?? 0)) / perPx) : null;
   const set = (v, fin) => {
     v = clamp(Number(v), min, max);
