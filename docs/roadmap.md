@@ -75,7 +75,8 @@ Today a release is a zip of `dist\Fae` (Fae.exe and `ui\`). Still open:
   now (e.g. a `portable` marker file next to the exe). `paths.rs` is the one place to change.
 - **Licences.** The repository has no LICENSE of its own, and the release ships third-party code that
   asks for its notice to be included: zune-heic, heic-rs, rav1d, libaom, libwebp, jpegli, Highway, the fonts (OFL, already there) and the emoji
-  (already there). A `THIRD-PARTY.txt` in the zip / installer, generated where possible
+  (already there). `NOTICE` (in the zip) credits them and names their licences; still open: their full
+  licence texts, as a `THIRD-PARTY.txt` in the zip / installer, generated where possible
   (`cargo about` for the Rust crates). Choosing Fae's own licence is the owner's decision.
 - **Code signing (later).** Unsigned exes get Windows SmartScreen's warning on first run. A certificate
   costs money; worth a look only if the app is shared widely.

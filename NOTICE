@@ -1,0 +1,85 @@
+Fae
+Copyright 2026 xzpy
+https://github.com/Nukvah/fae
+
+Fae contains or builds on the work of others, listed here with their licenses.
+Each part stays under its own license; nothing here changes those terms.
+
+Image formats
+-------------
+libaom (AVIF encoder), https://aomedia.googlesource.com/aom
+  Copyright (c) 2016, Alliance for Open Media. BSD-2-Clause, with the Alliance
+  for Open Media Patent License 1.0. Includes parts of libyuv and FAST
+  (BSD-3-Clause), vector (MIT) and x86inc (ISC).
+jpegli (JPEG encoder and decoder), https://github.com/google/jpegli
+  Copyright (c) the JPEG XL Project Authors. BSD-3-Clause.
+Highway (jpegli's SIMD library), https://github.com/google/highway
+  Copyright The Highway Project Authors. Apache-2.0 or BSD-3-Clause.
+libjpeg-turbo (the libjpeg API headers only), https://libjpeg-turbo.org
+  IJG License and BSD-3-Clause. This software is based in part on the work of
+  the Independent JPEG Group.
+libwebp (WebP encoder), https://chromium.googlesource.com/webm/libwebp
+  Copyright (c) 2010, Google Inc. BSD-3-Clause.
+  Built through libwebp-sys, https://github.com/NoXF/libwebp-sys, MIT.
+rav1d (AV1 decoder), https://github.com/memorysafety/rav1d
+  Copyright (c) 2018-2024, VideoLAN, dav1d authors, and Internet Security
+  Research Group. BSD-2-Clause.
+zune-heic (HEIC decoder), https://github.com/etemesi254/zune-image
+  Copyright (c) zune-image developers. MIT, Apache-2.0 or Zlib.
+heic-rs (10-bit HEIC decoder), https://github.com/tbraun96/heic-rs
+  By the heic-rs authors. MIT or Apache-2.0.
+jxl-oxide (JPEG XL decoder), https://github.com/tirr-c/jxl-oxide
+  By the jxl-oxide authors. MIT or Apache-2.0.
+image, image-webp, png, gif and tiff (decoders), https://github.com/image-rs
+  By the image-rs developers. MIT or Apache-2.0; tiff: MIT.
+zlib-rs (PNG compression), https://github.com/trifectatechfoundation/zlib-rs
+  Copyright (c) 2024 Trifecta Tech Foundation. Zlib.
+kamadak-exif (EXIF reader), https://github.com/kamadak/exif-rs
+  By the kamadak-exif authors. BSD-2-Clause.
+
+App and GPU
+-----------
+Tauri, with its dialog plugin, wry and tao (app window), https://tauri.app
+  Copyright (c) 2017 - Present Tauri Apps Contributors. MIT or Apache-2.0;
+  tao: Apache-2.0.
+wgpu and naga (GPU), https://github.com/gfx-rs/wgpu
+  Copyright (c) 2025 The gfx-rs developers. MIT or Apache-2.0.
+rayon (threads), https://github.com/rayon-rs/rayon
+  Copyright (c) 2010 The Rust Project Developers. MIT or Apache-2.0.
+wasm-bindgen (WebAssembly), https://github.com/wasm-bindgen/wasm-bindgen
+  MIT or Apache-2.0.
+wasm-bindgen-rayon (WebAssembly threads),
+https://github.com/RReverser/wasm-bindgen-rayon
+  By the wasm-bindgen-rayon authors. Apache-2.0.
+
+Methods re-implemented in Fae's own code
+----------------------------------------
+Pillow (resampling, PNG filter choice), https://python-pillow.github.io
+  Copyright (c) 1997-2011 by Secret Labs AB, and the PIL and Pillow
+  contributors. MIT-CMU.
+OpenCV (rotation, blur, gradients), https://opencv.org
+  Copyright (c) OpenCV Foundation and the other holders named in OpenCV's
+  COPYRIGHT file. Apache-2.0.
+libyuv (AVIF colour conversion), https://chromium.googlesource.com/libyuv/libyuv
+  Copyright 2011 The LibYuv Project Authors. BSD-3-Clause.
+libavif (AVIF colour conversion), https://github.com/AOMediaCodec/libavif
+  By the libavif authors. BSD-2-Clause.
+
+Fonts and pictures
+------------------
+Open Sans, https://github.com/googlefonts/opensans
+  Copyright 2020 The Open Sans Project Authors. SIL Open Font License 1.1, see
+  ui/fonts/OFL-OpenSans.txt.
+JetBrains Mono, https://github.com/JetBrains/JetBrainsMono
+  Copyright 2020 The JetBrains Mono Project Authors. SIL Open Font License 1.1,
+  see ui/fonts/OFL-JetBrainsMono.txt.
+Noto Emoji Animation by Google, https://fonts.google.com/noto
+  CC BY 4.0, scaled down for the app, see ui/emoji/LICENSE.txt.
+
+Other Rust crates
+-----------------
+Fae.exe also contains smaller crates that the ones above depend on. The
+Cargo.lock files under core/ name every one with its version, and
+https://crates.io has the source and license of each. Most are MIT or
+Apache-2.0. cssparser, dtoa-short, option-ext and selectors are used
+unmodified under the Mozilla Public License 2.0.

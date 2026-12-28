@@ -33,3 +33,7 @@ build.bat                  # -> dist\Fae\Fae.exe
 
 Needs Rust from https://rustup.rs (MSVC build tools), CMake and Perl (they build libaom). Encoders, command-line options,
 tests and how the cores work: [docs/development.md](docs/development.md).
+
+## Credits
+
+Copyright 2026 xzpy. The projects Fae is built on, with their licenses: [NOTICE](NOTICE).
