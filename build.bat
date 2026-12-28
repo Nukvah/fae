@@ -38,6 +38,8 @@ copy /y core\backend\target\release\Fae.exe %OUT%\ >nul || goto :fail
 robocopy ui %OUT%\ui /e /njh /njs /nfl /ndl >nul
 if errorlevel 8 goto :fail
 copy /y README.md %OUT%\ >nul
+rem NOTICE: whom to credit (Fae and the third-party code in it), part of every release
+copy /y NOTICE %OUT%\ >nul || goto :fail
 
 echo.
 echo Done: %OUT%\Fae.exe
